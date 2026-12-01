@@ -30,6 +30,7 @@ import { bridgeRoutes } from './routes/bridge.js';
 import { v1Routes } from './routes/v1.js';
 import { torService } from './services/TorService.js';
 import { ipfsDHTService } from './services/IPFSDHTService.js';
+import { metricsService } from './services/MetricsService.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -97,6 +98,33 @@ export async function buildServer(options?: { logger?: boolean }): Promise<Fasti
       files: 5,
       headerPairs: 2000,
     },
+  });
+
+  // Request timing & Prometheus metrics collection
+  const requestStartTimes = new WeakMap<object, bigint>();
+  fastify.addHook('onRequest', async (request) => {
+    requestStartTimes.set(request, process.hrtime.bigint());
+  });
+  fastify.addHook('onResponse', async (request, reply) => {
+    const start = requestStartTimes.get(request);
+    const elapsedSeconds = start ? Number(process.hrtime.bigint() - start) / 1_000_000_000 : 0;
+    const route = request.routeOptions?.url || 'unmatched';
+    if (route !== '/metrics') {
+      metricsService.recordRequest(request.method, route, reply.statusCode, elapsedSeconds);
+    }
+  });
+
+  // Prometheus text exposition endpoint
+  fastify.get('/metrics', async (request, reply) => {
+    const auth = metricsService.authorizeRequest(request.headers.authorization, request.ip);
+    if (!auth.allowed) {
+      return reply.status(auth.status).send({ success: false, error: auth.error });
+    }
+    const payload = await metricsService.renderPrometheus();
+    return reply
+      .header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
+      .header('Cache-Control', 'no-store')
+      .send(payload);
   });
 
   // Health check routes
@@ -189,6 +217,7 @@ export async function buildServer(options?: { logger?: boolean }): Promise<Fasti
         v1OpenApi: '/api/v1/openapi.json',
         v1AdminKeys: '/api/v1/admin/keys',
         v1Metrics: '/api/v1/metrics',
+        prometheusMetrics: '/metrics',
       },
       docs: 'https://github.com/0xshikhar/PressProtocol',
     };
