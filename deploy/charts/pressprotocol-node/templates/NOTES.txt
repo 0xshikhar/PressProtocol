@@ -1,0 +1,8 @@
+PressProtocol Sovereign Node has been deployed.
+
+Check pod status and health:
+  kubectl get pods -l "app.kubernetes.io/instance={{ .Release.Name }}"
+
+Forward the node gateway locally:
+  kubectl port-forward svc/{{ include "pressprotocol-node.fullname" . }} 4000:{{ .Values.service.apiPort }}
+  curl http://127.0.0.1:4000/api/node/status

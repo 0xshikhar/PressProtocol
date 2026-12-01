@@ -1,0 +1,87 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/0xshikhar/pressprotocol-node
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  apiPort: 4000
+  swarmPort: 4001
+  torSocksPort: 9050
+
+env:
+  PORT: "4000"
+  NODE_ENV: "production"
+  DATA_DIR: "/data"
+  TOR_ENABLED: "true"
+  AUTO_PIN_POLICY: "all"
+  NODE_NAME: "PressProtocol Kubernetes Node"
+  CORS_ORIGIN: "https://pressprotocol.com"
+  IPFS_GATEWAY_URL: "https://gateway.pinata.cloud/ipfs"
+  TOR_PROXY_HOST: "127.0.0.1"
+  TOR_PROXY_PORT: "9050"
+
+# Optional secret environment keys; supply via existingSecret or Helm values.
+existingSecret: ""
+
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 10Gi
+  mountPath: /data
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: node.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+podSecurityContext:
+  fsGroup: 1001
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+livenessProbe:
+  httpGet:
+    path: /api/node/health
+    port: http
+  initialDelaySeconds: 20
+  periodSeconds: 30
+  timeoutSeconds: 5
+
+readinessProbe:
+  httpGet:
+    path: /health/ready
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 15
+  timeoutSeconds: 5
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
