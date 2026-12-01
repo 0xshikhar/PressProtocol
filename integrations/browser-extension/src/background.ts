@@ -17,7 +17,7 @@ import {
  */
 async function getSettings(): Promise<ExtensionSettings> {
   return new Promise((resolve) => {
-    chrome.storage.local.get([SETTINGS_STORAGE_KEY], (res) => {
+    chrome.storage.local.get([SETTINGS_STORAGE_KEY], (res: Record<string, any>) => {
       resolve({ ...DEFAULT_SETTINGS, ...(res[SETTINGS_STORAGE_KEY] || {}) });
     });
   });
@@ -28,8 +28,8 @@ async function getSettings(): Promise<ExtensionSettings> {
  */
 async function getScraps(): Promise<SovereignScrap[]> {
   return new Promise((resolve) => {
-    chrome.storage.local.get([SCRAPS_STORAGE_KEY], (res) => {
-      resolve(res[SCRAPS_STORAGE_KEY] || []);
+    chrome.storage.local.get([SCRAPS_STORAGE_KEY], (res: Record<string, any>) => {
+      resolve((res[SCRAPS_STORAGE_KEY] as SovereignScrap[] | undefined) || []);
     });
   });
 }
@@ -72,7 +72,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   console.log("PressProtocol Sovereign Web Clipper active.");
 
   // Initialize default settings if not set
-  chrome.storage.local.get([SETTINGS_STORAGE_KEY], (res) => {
+  chrome.storage.local.get([SETTINGS_STORAGE_KEY], (res: Record<string, any>) => {
     if (!res[SETTINGS_STORAGE_KEY]) {
       chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: DEFAULT_SETTINGS });
     }
