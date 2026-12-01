@@ -1,0 +1,88 @@
+{{- if and .Values.persistence.enabled (gt (int .Values.replicaCount) 1) }}
+{{- fail "replicaCount must be <= 1 when persistence.enabled is true so multiple Pods do not contend on a single RWO PVC and node identity key" }}
+{{- end }}
+{{- $dataDir := .Values.env.DATA_DIR | default "/data" }}
+{{- if and .Values.persistence.enabled (or (ne .Values.persistence.mountPath $dataDir) (ne .Values.persistence.mountPath "/data")) }}
+{{- fail "persistence.mountPath must equal env.DATA_DIR (/data) so Helia blocks and /data/tor/onion_service persist cleanly" }}
+{{- end }}
+{{- $containerPort := int (.Values.env.PORT | default 4000) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pressprotocol-node.fullname" . }}
+  labels:
+    {{- include "pressprotocol-node.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pressprotocol-node.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pressprotocol-node.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.command }}
+          command:
+            {{- toYaml .Values.command | nindent 12 }}
+          {{- end }}
+          {{- if .Values.securityContext }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ $containerPort }}
+              protocol: TCP
+            {{- if .Values.service.swarmEnabled }}
+            - name: swarm
+              containerPort: {{ .Values.service.swarmPort }}
+              protocol: TCP
+            {{- end }}
+          env:
+            {{- range $key, $val := .Values.env }}
+            - name: {{ $key }}
+              value: {{ $val | quote }}
+            {{- end }}
+          {{- if .Values.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          {{- end }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: node-data
+              mountPath: {{ .Values.persistence.mountPath }}
+      volumes:
+        - name: node-data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "pressprotocol-node.fullname" . }}-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
