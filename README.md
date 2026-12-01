@@ -23,7 +23,8 @@
   <a href="https://pressprotocol.com/support"><img src="https://img.shields.io/badge/Support-Donate%20%26%20Underwrite-rose.svg?style=flat-square&logo=heart" alt="Support PressProtocol"/></a>
   <a href="https://github.com/sponsors/0xshikhar"><img src="https://img.shields.io/badge/Sponsor-0xshikhar-ea4aaa.svg?style=flat-square&logo=github-sponsors" alt="Sponsor on GitHub"/></a>
   <a href="https://buymeacoffee.com/pressprotocol"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-pressprotocol-FFDD00.svg?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee"/></a>
- 
+  <a href="https://github.com/0xshikhar/PressProtocol/discussions"><img src="https://img.shields.io/badge/Discussions-Join%20Community-10b981.svg?style=flat-square&logo=github" alt="GitHub Discussions"/></a>
+
 </p>
 
 > ### 🌐 Sovereign Digital Infrastructure — Not a Closed Platform
@@ -94,6 +95,7 @@ Download and install client extensions and publishing plugins directly without c
 - [Verification Test Harness (100% Pass)](#-verification-test-harness-100-pass)
 - [Threat Model & Adversarial Defense](#-threat-model--adversarial-defense)
 - [Sovereign Public Good & Community Support](#-sovereign-public-good--community-support)
+- [Community & Discussions](#-community--discussions)
 - [Reference Documents](#-reference-documents)
 - [License & Open Source Commitment](#-license--open-source-commitment)
 
@@ -650,6 +652,17 @@ We accept sovereign community underwriting via multiple networks:
 - **Ethereum & Layer 2s**: Ethereum, Arbitrum, Optimism, Base
 - **Privacy & Sovereign Assets**: Monero (XMR), Bitcoin (BTC), Solana (SOL)
 - **Traditional Methods**: [GitHub Sponsors](https://github.com/sponsors/0xshikhar), [Buy Me a Coffee](https://buymeacoffee.com/pressprotocol), and Fiat Sponsorships
+
+---
+
+## 💬 Community & Discussions
+
+Join developers, independent newsrooms, and self-hosted node operators on [**GitHub Discussions**](https://github.com/0xshikhar/PressProtocol/discussions).
+
+| Channel | Use For | Link |
+| :--- | :--- | :--- |
+| **GitHub Discussions** | Architecture Q&A, protocol RFCs, node operator guides, integrations showcase, and general feedback | [**Join Discussions**](https://github.com/0xshikhar/PressProtocol/discussions) |
+| **GitHub Issues** | Reproducible bug reports, security vulnerabilities, and scoped implementation tasks | [**Open an Issue**](https://github.com/0xshikhar/PressProtocol/issues) |
 
 ---
 
