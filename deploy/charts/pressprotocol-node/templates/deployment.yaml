@@ -1,3 +1,11 @@
+{{- if and .Values.persistence.enabled (gt (int .Values.replicaCount) 1) }}
+{{- fail "replicaCount must be <= 1 when persistence.enabled is true so multiple Pods do not contend on a single RWO PVC and node identity key" }}
+{{- end }}
+{{- $dataDir := .Values.env.DATA_DIR | default "/data" }}
+{{- if and .Values.persistence.enabled (or (ne .Values.persistence.mountPath $dataDir) (ne .Values.persistence.mountPath "/data")) }}
+{{- fail "persistence.mountPath must equal env.DATA_DIR (/data) so Helia blocks and /data/tor/onion_service persist cleanly" }}
+{{- end }}
+{{- $containerPort := int (.Values.env.PORT | default 4000) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -32,14 +40,13 @@ spec:
           {{- end }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.apiPort }}
+              containerPort: {{ $containerPort }}
               protocol: TCP
+            {{- if .Values.service.swarmEnabled }}
             - name: swarm
               containerPort: {{ .Values.service.swarmPort }}
               protocol: TCP
-            - name: tor-socks
-              containerPort: {{ .Values.service.torSocksPort }}
-              protocol: TCP
+            {{- end }}
           env:
             {{- range $key, $val := .Values.env }}
             - name: {{ $key }}

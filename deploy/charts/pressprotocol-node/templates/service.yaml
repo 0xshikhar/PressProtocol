@@ -11,13 +11,11 @@ spec:
       targetPort: http
       protocol: TCP
       name: http
+    {{- if .Values.service.swarmEnabled }}
     - port: {{ .Values.service.swarmPort }}
       targetPort: swarm
       protocol: TCP
       name: swarm
-    - port: {{ .Values.service.torSocksPort }}
-      targetPort: tor-socks
-      protocol: TCP
-      name: tor-socks
+    {{- end }}
   selector:
     {{- include "pressprotocol-node.selectorLabels" . | nindent 4 }}

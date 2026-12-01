@@ -11,8 +11,9 @@ fullnameOverride: ""
 service:
   type: ClusterIP
   apiPort: 4000
+  # HeliaNode currently uses an ephemeral libp2p port unless configured; keep swarm Service port opt-in.
+  swarmEnabled: false
   swarmPort: 4001
-  torSocksPort: 9050
 
 env:
   PORT: "4000"
