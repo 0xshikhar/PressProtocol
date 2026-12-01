@@ -34,6 +34,13 @@ export interface ContentData {
   wordCount?: number;
 }
 
+export interface StorageServiceOptions {
+  cacheDir?: string;
+  maxMemoryCacheEntries?: number;
+  fetchImpl?: typeof fetch;
+  gatewayTimeoutMs?: number;
+}
+
 export class StorageService {
   private pinataApiKey: string;
   private pinataSecretKey: string;
@@ -41,13 +48,53 @@ export class StorageService {
   private gatewayUrl: string;
 
   private readonly cacheDir: string;
+  private readonly maxMemoryCacheEntries: number;
+  private readonly fetchImpl: typeof fetch;
+  private readonly gatewayTimeoutMs: number;
+  private readonly memoryCache = new Map<string, ContentData>();
+  private readonly inFlightFetches = new Map<string, Promise<ContentData>>();
 
-  constructor() {
+  constructor(options: StorageServiceOptions = {}) {
     this.pinataApiKey = env.PINATA_API_KEY;
     this.pinataSecretKey = env.PINATA_SECRET_KEY;
     this.pinataJWT = env.PINATA_JWT;
     this.gatewayUrl = env.IPFS_GATEWAY_URL;
-    this.cacheDir = path.join(env.DATA_DIR, 'content-cache');
+    this.cacheDir = options.cacheDir ?? path.join(env.DATA_DIR, 'content-cache');
+    this.maxMemoryCacheEntries = Math.max(1, options.maxMemoryCacheEntries ?? 200);
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.gatewayTimeoutMs = options.gatewayTimeoutMs ?? 9000;
+  }
+
+  getCacheStats(): { memoryEntries: number; inFlightCount: number } {
+    return {
+      memoryEntries: this.memoryCache.size,
+      inFlightCount: this.inFlightFetches.size,
+    };
+  }
+
+  clearMemoryCache(): void {
+    this.memoryCache.clear();
+  }
+
+  private getFromMemoryCache(cid: string): ContentData | undefined {
+    const hit = this.memoryCache.get(cid);
+    if (!hit) return undefined;
+    // Promote entry to most-recently-used position
+    this.memoryCache.delete(cid);
+    this.memoryCache.set(cid, hit);
+    return hit;
+  }
+
+  private setMemoryCache(cid: string, data: ContentData): void {
+    if (this.memoryCache.has(cid)) {
+      this.memoryCache.delete(cid);
+    }
+    this.memoryCache.set(cid, data);
+    while (this.memoryCache.size > this.maxMemoryCacheEntries) {
+      const oldestKey = this.memoryCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.memoryCache.delete(oldestKey);
+    }
   }
 
   private cachePath(cid: string): string {
@@ -59,12 +106,21 @@ export class StorageService {
   }
 
   private writeCache(cid: string, data: ContentData): void {
+    this.setMemoryCache(cid, data);
+    const target = this.cachePath(cid);
+    const tmpPath = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
     try {
       if (!fs.existsSync(this.cacheDir)) {
         fs.mkdirSync(this.cacheDir, { recursive: true });
       }
-      fs.writeFileSync(this.cachePath(cid), JSON.stringify(data, null, 2), 'utf-8');
+      fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
+      fs.renameSync(tmpPath, target);
     } catch (cacheErr) {
+      try {
+        if (fs.existsSync(tmpPath)) fs.rmSync(tmpPath, { force: true });
+      } catch {
+        // Ignore cleanup failure
+      }
       console.warn('Could not write to local disk cache:', cacheErr);
     }
   }
@@ -178,23 +234,42 @@ export class StorageService {
   }
 
   /**
-   * Fetch full content from IPFS - THIS is the source of truth
-   * Database is just a cache - always fetch from IPFS for authoritative content
+   * Fetch full content from IPFS with bounded LRU memory cache and in-flight request deduplication.
+   * Database is just a cache - always fetch from IPFS for authoritative content.
    */
   async getContentFromIPFS(cid: string): Promise<ContentData> {
     const safeCid = assertValidCID(cid);
 
+    const memoryHit = this.getFromMemoryCache(safeCid);
+    if (memoryHit) {
+      return memoryHit;
+    }
+
+    const inFlight = this.inFlightFetches.get(safeCid);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const pending = this.fetchAndCacheContent(safeCid).finally(() => {
+      this.inFlightFetches.delete(safeCid);
+    });
+    this.inFlightFetches.set(safeCid, pending);
+    return pending;
+  }
+
+  private async fetchAndCacheContent(safeCid: string): Promise<ContentData> {
     // 1. Check local disk cache first (sub-millisecond instant hit)
     try {
       const cacheFile = this.cachePath(safeCid);
       if (fs.existsSync(cacheFile)) {
         const parsed = JSON.parse(fs.readFileSync(cacheFile, 'utf-8'));
         if (parsed && (parsed.content || parsed.title)) {
+          this.setMemoryCache(safeCid, parsed);
           console.log(`⚡ [CACHE HIT] Loaded content locally: ${safeCid}`);
           return parsed;
         }
       }
-    } catch (cacheErr) {
+    } catch {
       // Continue to network fetch
     }
 
@@ -213,7 +288,7 @@ export class StorageService {
     );
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 9000);
+    const timeoutId = setTimeout(() => controller.abort(), this.gatewayTimeoutMs);
 
     const fetchPromises = gateways.map(async (gw) => {
       const baseGw = new URL(gw);
@@ -227,7 +302,7 @@ export class StorageService {
         headers['Authorization'] = `Bearer ${this.pinataJWT}`;
       }
 
-      const res = await fetch(targetUrl, {
+      const res = await this.fetchImpl(targetUrl, {
         signal: controller.signal,
         headers,
       });
@@ -270,15 +345,15 @@ export class StorageService {
       clearTimeout(timeoutId);
       controller.abort();
 
-      console.log(`✅ Fetched content from IPFS swarm: ${cid}`);
+      console.log(`✅ Fetched content from IPFS swarm: ${safeCid}`);
 
-      // Save to cache for subsequent reads
+      // Save to memory LRU + disk cache for subsequent reads
       this.writeCache(safeCid, contentData);
 
       return contentData;
     } catch (err: any) {
       clearTimeout(timeoutId);
-      throw new Error(`Failed to fetch content from IPFS gateways for CID ${cid}: ${err.message}`);
+      throw new Error(`Failed to fetch content from IPFS gateways for CID ${safeCid}: ${err.message}`);
     }
   }
 
