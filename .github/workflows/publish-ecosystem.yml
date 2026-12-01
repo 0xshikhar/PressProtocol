@@ -59,14 +59,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Python 3.11
-        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
 
       - name: Install Build Tools
-        run: |
-          python -m pip install --upgrade pip
-          pip install build twine
+        run: python -m pip install --require-hashes -r .github/workflows/requirements-release.txt
 
       - name: Build Wheel & Tarball
         run: python -m build sdks/python
@@ -89,7 +87,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Rust Toolchain
-        uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # stable
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
           toolchain: stable
 
@@ -115,6 +113,7 @@ jobs:
     if: always() && !cancelled()
     permissions:
       contents: write
+      id-token: write
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,6 +136,18 @@ jobs:
           zip -r ../../PressProtocol_Wordpress_Plugin.zip . -x ".git/*"
           cd ../..
 
+      - name: Install Sigstore Cosign
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign Release Artifacts with Sigstore Cosign
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          sha256sum PressProtocol_Browser_Extension.zip PressProtocol_Wordpress_Plugin.zip > SHA256SUMS.txt
+          for asset in SHA256SUMS.txt PressProtocol_Browser_Extension.zip PressProtocol_Wordpress_Plugin.zip; do
+            cosign sign-blob --yes --bundle "${asset}.sigstore.json" "$asset"
+          done
+
       - name: Create GitHub Release (via GitHub CLI)
         if: startsWith(github.ref, 'refs/tags/')
         env:
@@ -145,7 +156,11 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" \
             PressProtocol_Browser_Extension.zip \
+            PressProtocol_Browser_Extension.zip.sigstore.json \
             PressProtocol_Wordpress_Plugin.zip \
+            PressProtocol_Wordpress_Plugin.zip.sigstore.json \
+            SHA256SUMS.txt \
+            SHA256SUMS.txt.sigstore.json \
             --title "PressProtocol Platform $RELEASE_TAG" \
             --generate-notes
 

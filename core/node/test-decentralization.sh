@@ -35,11 +35,31 @@ echo -e "${GREEN}✅ Anonymous Publishing: $IS_ANONYMOUS${NC}"
 echo -e "${GREEN}✅ Content CID: $CID${NC}"
 echo ""
 
+fetch_and_print_json() {
+  local url="$1"
+  local raw
+  local status
+  local body
+  if ! raw=$(curl -sS -w '\n%{http_code}' "$url"); then
+    echo "Request failed for $url" >&2
+    return 1
+  fi
+  status="${raw##*$'\n'}"
+  body="${raw%$'\n'*}"
+  if ! printf '%s\n' "$body" | python3 -m json.tool; then
+    printf '%s\n' "$body"
+  fi
+  if [ "$status" -ge 400 ]; then
+    echo "HTTP $status returned from $url" >&2
+    return 1
+  fi
+}
+
 # Test 2: Fetch from IPFS (Source of Truth)
 echo -e "${BLUE}Test 2: Fetch Content from IPFS (Source of Truth)${NC}"
 echo "Fetching directly from IPFS gateway (no backend needed)..."
 echo ""
-curl -s "https://gateway.pinata.cloud/ipfs/$CID" | python3 -m json.tool
+fetch_and_print_json "https://gateway.pinata.cloud/ipfs/$CID" || exit 1
 echo ""
 echo -e "${GREEN}✅ Content accessible directly from IPFS!${NC}"
 echo -e "${YELLOW}This proves: Database is NOT required for content access${NC}"
@@ -49,7 +69,7 @@ echo ""
 echo -e "${BLUE}Test 3: Fetch Content via Backend API (Hybrid Approach)${NC}"
 echo "Fetching via backend (should fetch from IPFS)..."
 echo ""
-curl -s "http://localhost:4000/api/content/$CID" | python3 -m json.tool
+fetch_and_print_json "http://localhost:4000/api/content/$CID" || exit 1
 echo ""
 echo -e "${GREEN}✅ Backend fetches from IPFS (source of truth)${NC}"
 echo ""

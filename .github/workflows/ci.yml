@@ -117,17 +117,20 @@ jobs:
         uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b # v5.4.0
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # stable
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
           toolchain: stable
 
       - name: Setup Python
-        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
-      - name: Go SDK conformance
-        run: go test ./...
+      - name: Go SDK conformance and fuzz smoke tests
+        run: |
+          go test ./...
+          go test -fuzz=FuzzBuildSigningPayloadV2 -fuzztime=5s ./...
+          go test -fuzz=FuzzVerifyPublication -fuzztime=5s ./...
         working-directory: sdks/go
 
       - name: Rust SDK conformance
@@ -136,7 +139,7 @@ jobs:
 
       - name: Python SDK conformance
         run: |
-          pip install "cryptography>=42"
+          python -m pip install --require-hashes -r requirements-ci.txt
           python -m unittest discover -s tests -v
         working-directory: sdks/python
 

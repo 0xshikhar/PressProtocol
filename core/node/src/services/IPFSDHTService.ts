@@ -40,6 +40,62 @@ export interface ContentManifest {
 // DHT provider record key format: /anonpress/v1/tag/<tag>
 const DHT_NAMESPACE = '/anonpress/v1';
 
+/**
+ * Strips HTML tags and collapses whitespace in linear time without regular expressions (ReDoS-safe).
+ */
+function stripHtmlTagsLinear(html: string): string {
+  let text = '';
+
+  for (let i = 0; i < html.length; i++) {
+    if (html[i] !== '<') {
+      text += html[i];
+      continue;
+    }
+
+    if (html.startsWith('<!--', i)) {
+      const closeComment = html.indexOf('-->', i + 4);
+      if (closeComment === -1) {
+        text += html.slice(i);
+        break;
+      }
+      text += ' ';
+      i = closeComment + 2;
+      continue;
+    }
+
+    const next = html[i + 1] ?? '';
+    if (!/[a-zA-Z/!?]/.test(next)) {
+      text += '<';
+      continue;
+    }
+
+    let j = i + 1;
+    let quote: string | null = null;
+    let closed = false;
+    while (j < html.length) {
+      const c = html[j];
+      if (quote) {
+        if (c === quote) quote = null;
+      } else if (c === '"' || c === "'") {
+        quote = c;
+      } else if (c === '>') {
+        closed = true;
+        break;
+      }
+      j++;
+    }
+
+    if (!closed) {
+      text += html.slice(i);
+      break;
+    }
+
+    text += ' ';
+    i = j;
+  }
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 export class IPFSDHTService {
   private isInitialized = false;
   private manifestCache = new Map<string, ContentManifest>(); // CID -> Manifest
@@ -94,8 +150,8 @@ export class IPFSDHTService {
       wordCount?: number;
     }
   ): Promise<ContentManifest> {
-    // Create excerpt (first 200 chars of text content)
-    const textContent = content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    // Create excerpt (first 200 chars of text content) using linear-time scanner (ReDoS-safe)
+    const textContent = stripHtmlTagsLinear(content);
     const derivedExcerpt = textContent.substring(0, 200) + (textContent.length > 200 ? '...' : '');
     
     // Calculate reading stats
