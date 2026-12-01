@@ -34,4 +34,8 @@ Documentation = "https://pressprotocol.com/docs"
 Repository = "https://github.com/0xshikhar/PressProtocol"
 Issues = "https://github.com/0xshikhar/PressProtocol/issues"
 
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
 
