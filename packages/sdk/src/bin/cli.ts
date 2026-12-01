@@ -43,6 +43,7 @@ function printHelp() {
 ${colors.bold}COMMANDS:${colors.reset}
   ${colors.green}publish${colors.reset} <file.md>         Publish an article to decentralized swarms (or pipe via stdin)
   ${colors.green}resolve${colors.reset} <cid>             Multi-transport resolve article & verify Ed25519 signature
+  ${colors.green}verify${colors.reset} <cid|proof.json>   Verify Ed25519 signature & CID integrity (network or local proof)
   ${colors.green}health${colors.reset} <cid>              Probe latency and availability across all network mirrors
   ${colors.green}keygen${colors.reset}                    Generate a fresh sovereign Ed25519 keypair
   ${colors.green}daemon${colors.reset}                    Inspect or run local sovereign headless micro-daemon
@@ -345,6 +346,152 @@ ${colors.bold}Management Status:${colors.reset}`);
   console.log("");
 }
 
+async function handleVerify(positionals: string[], flags: Record<string, any>) {
+  const target = positionals[0] || (typeof flags.proof === "string" ? flags.proof : undefined);
+  if (!target) {
+    console.error(`${colors.red}Error: Missing required argument <cid|proof.json>.${colors.reset}`);
+    printHelp();
+    process.exit(1);
+  }
+
+  const resolvedPath = path.resolve(process.cwd(), target);
+  let isLocalFile = false;
+  try {
+    isLocalFile = fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile();
+  } catch {
+    isLocalFile = false;
+  }
+
+  const looksLikeFilePath =
+    target.endsWith(".json") ||
+    target.startsWith("./") ||
+    target.startsWith("../") ||
+    target.includes(path.sep);
+
+  if (looksLikeFilePath && !isLocalFile) {
+    console.error(`${colors.red}Error: Proof file not found: ${resolvedPath}${colors.reset}`);
+    process.exit(1);
+  }
+
+  if (isLocalFile) {
+    let manifest: any;
+    try {
+      manifest = JSON.parse(fs.readFileSync(resolvedPath, "utf8"));
+    } catch (err: any) {
+      console.error(`${colors.red}Error: Invalid JSON proof file: ${err.message}${colors.reset}`);
+      process.exit(1);
+    }
+
+    if (!manifest || typeof manifest.content !== "string" || typeof manifest.title !== "string") {
+      console.error(`${colors.red}Error: Proof manifest must include string 'title' and 'content' fields.${colors.reset}`);
+      process.exit(1);
+    }
+
+    const { verifyArticle } = await import("../crypto.js");
+    const computedCid = calculateDeterministicCIDv1(manifest.content);
+    const cidMatches = !manifest.cid || manifest.cid === computedCid;
+    const verification = await verifyArticle(manifest);
+    const valid = verification.isValid && cidMatches;
+
+    if (flags.json) {
+      console.log(
+        JSON.stringify(
+          {
+            mode: "local-proof",
+            file: resolvedPath,
+            cid: manifest.cid ?? computedCid,
+            computedCid,
+            cidMatches,
+            valid,
+            ...verification,
+          },
+          null,
+          2
+        )
+      );
+      if (!valid) process.exit(1);
+      return;
+    }
+
+    const sigBadge = verification.isValid
+      ? `${colors.green}${colors.bold}✓ Verified (Ed25519 RFC 8032)${colors.reset} ${colors.dim}(${verification.latencyMs}ms)${colors.reset}`
+      : verification.status === "legacy"
+      ? `${colors.yellow}⚠ Legacy v1 Signature (body unauthenticated)${colors.reset}`
+      : verification.status === "unsigned"
+      ? `${colors.yellow}⚠ Unsigned Proof${colors.reset}`
+      : `${colors.red}✗ Invalid Signature${verification.error ? ` (${verification.error})` : ""}${colors.reset}`;
+
+    const cidBadge = cidMatches
+      ? `${colors.green}✓ Matches deterministic CIDv1${colors.reset}`
+      : `${colors.red}✗ CID mismatch (expected ${computedCid})${colors.reset}`;
+
+    console.log(`
+${valid ? `${colors.green}${colors.bold}✓ Air-Gapped Proof Verified` : `${colors.red}${colors.bold}✗ Air-Gapped Proof Verification Failed`}${colors.reset}
+
+${colors.bold}Proof File:${colors.reset} ${resolvedPath}
+${colors.bold}Title:${colors.reset}      ${manifest.title}
+${colors.bold}CIDv1:${colors.reset}      ${colors.cyan}${manifest.cid || computedCid}${colors.reset} (${cidBadge})
+${colors.bold}Signature:${colors.reset}  ${sigBadge}
+${colors.bold}Author Key:${colors.reset} ${colors.dim}${verification.publicKey || "none"}${colors.reset}
+`);
+    if (!valid) process.exit(1);
+    return;
+  }
+
+  const endpoint = flags.endpoint as string | undefined;
+  const client = new PressProtocolClient({ endpoint });
+
+  try {
+    const start = performance.now();
+    const article = await client.resolve(target, { verify: true });
+    const elapsed = Math.round(performance.now() - start);
+
+    if (flags.json) {
+      console.log(
+        JSON.stringify(
+          {
+            mode: "network",
+            cid: article.cid,
+            title: article.title,
+            source: article.source,
+            valid: article.verified,
+            verificationStatus: article.verificationStatus,
+            verificationAlgorithm: article.verificationAlgorithm,
+            verificationLatencyMs: article.verificationLatencyMs,
+            publicKey: article.publisher.pubkey || "",
+            signature: article.signature,
+          },
+          null,
+          2
+        )
+      );
+      if (!article.verified) process.exit(1);
+      return;
+    }
+
+    const sigBadge = article.verified
+      ? `${colors.green}${colors.bold}✓ Verified (Ed25519 RFC 8032)${colors.reset} ${colors.dim}(${article.verificationLatencyMs}ms)${colors.reset}`
+      : article.verificationStatus === "unsigned"
+      ? `${colors.yellow}⚠ Unsigned Article${colors.reset}`
+      : article.verificationStatus === "legacy"
+      ? `${colors.yellow}⚠ Legacy v1 Signature${colors.reset}`
+      : `${colors.red}✗ Invalid Cryptographic Signature${colors.reset}`;
+
+    console.log(`
+${article.verified ? `${colors.green}${colors.bold}✓ CID Cryptographically Verified` : `${colors.red}${colors.bold}✗ CID Verification Failed`}${colors.reset} ${colors.dim}(${elapsed}ms via ${article.source})${colors.reset}
+
+${colors.bold}CID:${colors.reset}        ${colors.cyan}${article.cid}${colors.reset}
+${colors.bold}Title:${colors.reset}      ${article.title}
+${colors.bold}Signature:${colors.reset}  ${sigBadge}
+${colors.bold}Author Key:${colors.reset} ${colors.dim}${article.publisher.pubkey || "Anonymous"}${colors.reset}
+`);
+    if (!article.verified) process.exit(1);
+  } catch (error: any) {
+    console.error(`\n${colors.red}✗ Verify failed:${colors.reset} ${error.message}`);
+    process.exit(1);
+  }
+}
+
 async function handleResolve(positionals: string[], flags: Record<string, any>) {
   const cid = positionals[0];
   if (!cid) {
@@ -482,6 +629,9 @@ async function main() {
       break;
     case "resolve":
       await handleResolve(positionals, flags);
+      break;
+    case "verify":
+      await handleVerify(positionals, flags);
       break;
     case "health":
       await handleHealth(positionals, flags);
