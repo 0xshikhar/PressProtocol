@@ -3,7 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Github, Twitter, Globe, Shield, Terminal, Activity, ArrowUpRight, Heart, Coffee } from "lucide-react";
+import { Globe, Shield, Terminal, Activity, ArrowUpRight, Heart, Coffee } from "lucide-react";
+import { GithubIcon, TwitterIcon } from "@/components/icons/BrandIcons";
 import { Button } from "@/components/ui/button";
 
 export default function Footer() {
@@ -71,8 +72,8 @@ export default function Footer() {
   ];
 
   const socialLinks = [
-    { name: "GitHub", icon: Github, href: "https://github.com/0xshikhar/PressProtocol" },
-    { name: "Twitter", icon: Twitter, href: "https://twitter.com/0xshikhar" },
+    { name: "GitHub", icon: GithubIcon, href: "https://github.com/0xshikhar/PressProtocol" },
+    { name: "Twitter", icon: TwitterIcon, href: "https://twitter.com/0xshikhar" },
     { name: "Website", icon: Globe, href: "https://pressprotocol.com" },
   ];
 

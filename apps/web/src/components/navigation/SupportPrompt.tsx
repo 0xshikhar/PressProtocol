@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Star, Github, X, Heart } from "lucide-react";
+import { Star, X, Heart } from "lucide-react";
+import { GithubIcon } from "@/components/icons/BrandIcons";
 import { Button } from "@/components/ui/button";
 
 export function SupportPrompt() {
@@ -69,7 +70,7 @@ export function SupportPrompt() {
             size="sm"
             className="h-8 px-2.5 text-xs text-secondary hover:text-primary border-hairline hover:bg-overlay font-mono flex items-center gap-1.5"
           >
-            <Github className="h-3.5 w-3.5" />
+            <GithubIcon className="h-3.5 w-3.5" />
             <span>Star</span>
           </Button>
 

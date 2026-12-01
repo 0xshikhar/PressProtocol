@@ -14,13 +14,13 @@ import {
   Trash2, 
   HardDrive,
   Lock,
-  Chrome,
   Globe,
   FileText,
   Package,
   ArrowRight
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChromeIcon } from "@/components/icons/BrandIcons";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -509,7 +509,7 @@ export default function SettingsPage() {
                 <div className="p-4 rounded-[6px] border border-hairline bg-surface-raised flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
                     <div className="h-9 w-9 rounded-[6px] bg-surface border border-hairline flex items-center justify-center text-secondary shrink-0 mt-0.5">
-                      <Chrome className="h-4 w-4" />
+                      <ChromeIcon className="h-4 w-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">

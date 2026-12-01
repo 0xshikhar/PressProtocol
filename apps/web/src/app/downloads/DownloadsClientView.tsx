@@ -4,7 +4,6 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { 
   Download, 
-  Chrome, 
   Globe, 
   FileText, 
   ExternalLink, 
@@ -25,6 +24,7 @@ import {
   Code2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChromeIcon } from "@/components/icons/BrandIcons";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -284,7 +284,7 @@ export function DownloadsClientView() {
   const renderIcon = (iconName: EcosystemItem["icon"]) => {
     switch (iconName) {
       case "chrome":
-        return <Chrome className="h-5 w-5 text-accent-ribbon" />;
+        return <ChromeIcon className="h-5 w-5 text-accent-ribbon" />;
       case "globe":
         return <Globe className="h-5 w-5 text-[#8770C4]" />;
       case "file-text":

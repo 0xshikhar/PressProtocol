@@ -1,6 +1,7 @@
 "use client";
 
-import { BubbleMenu, type Editor } from "@tiptap/react";
+import type { Editor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import {
   Bold,
   Italic,
@@ -42,10 +43,9 @@ export function EditorBubbleMenu({ editor }: EditorBubbleMenuProps) {
   return (
     <BubbleMenu
       editor={editor}
-      tippyOptions={{
-        duration: 150,
-        animation: "shift-away",
+      options={{
         placement: "top",
+        offset: 8,
       }}
       className="flex items-center gap-0.5 bg-surface/95 backdrop-blur-md border border-border/80 shadow-2xl rounded-[6px] p-1 z-50 animate-in fade-in zoom-in-95"
     >
