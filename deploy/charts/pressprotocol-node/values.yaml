@@ -47,16 +47,16 @@ ingress:
           pathType: Prefix
   tls: []
 
+# Matches pressprotocol system user/group UID/GID 10001 created in core/node/Dockerfile.
 podSecurityContext:
-  fsGroup: 1001
+  fsGroup: 10001
 
-securityContext:
-  runAsNonRoot: true
-  runAsUser: 1001
-  allowPrivilegeEscalation: false
-  capabilities:
-    drop:
-      - ALL
+# Container entrypoint configures /etc/tor/torrc, starts Tor as 'tor', and immediately
+# drops Node privileges via su-exec 10001:10001. When disabling Tor (TOR_ENABLED=false),
+# you may set command: ["node", "dist/index.js"] and enforce runAsNonRoot: true / runAsUser: 10001.
+command: []
+
+securityContext: {}
 
 resources:
   requests:
