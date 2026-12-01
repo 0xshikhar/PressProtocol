@@ -217,13 +217,36 @@ async function runTests() {
     assert(fs.statSync(iconPath).size > 50, `icon-${size}.png is a valid binary PNG file`);
   });
 
-  // Group 6: Public Release Packaging
+  // Group 6: Public Release Packaging (Chrome & Firefox)
   console.log("\n[6] Production Distribution Release Package");
+  const firefoxManifestPath = path.resolve(monorepoRoot, "integrations/browser-extension/dist-firefox/manifest.json");
   const zipPath1 = path.resolve(monorepoRoot, "apps/web/public/downloads/PressProtocol_Browser_Extension.zip");
   const zipPath2 = path.resolve(monorepoRoot, "apps/web/public/downloads/press-protocol-extension.zip");
+  const chromeZipPath = path.resolve(monorepoRoot, "apps/web/public/downloads/PressProtocol_Chrome.zip");
+  const firefoxZipPath = path.resolve(monorepoRoot, "apps/web/public/downloads/PressProtocol_Firefox.zip");
+
+  if (!fs.existsSync(firefoxManifestPath) || !fs.existsSync(chromeZipPath) || !fs.existsSync(firefoxZipPath)) {
+    const { execSync } = await import("child_process");
+    execSync("bash scripts/package-extension.sh", { cwd: monorepoRoot, stdio: "ignore" });
+  }
+
+  assert(fs.existsSync(firefoxManifestPath), "dist-firefox/manifest.json exists");
+  const ffManifest = JSON.parse(fs.readFileSync(firefoxManifestPath, "utf-8"));
+  assert(
+    ffManifest?.browser_specific_settings?.gecko?.id === "pressprotocol-clipper@pressprotocol.com",
+    "Firefox manifest includes Gecko browser_specific_settings ID"
+  );
+  assert(
+    Array.isArray(ffManifest?.background?.scripts) && ffManifest.background.scripts.includes("background.js"),
+    "Firefox manifest configures background.scripts for MV3 compatibility"
+  );
+
   assert(fs.existsSync(zipPath1), "Release bundle PressProtocol_Browser_Extension.zip exists");
   assert(fs.existsSync(zipPath2), "Release bundle press-protocol-extension.zip exists");
-  assert(fs.statSync(zipPath1).size > 1000, "Release zip file size is non-trivial (>1KB)");
+  assert(fs.existsSync(chromeZipPath), "Release bundle PressProtocol_Chrome.zip exists");
+  assert(fs.existsSync(firefoxZipPath), "Release bundle PressProtocol_Firefox.zip exists");
+  assert(fs.statSync(zipPath1).size > 1000, "Chrome release zip file size is non-trivial (>1KB)");
+  assert(fs.statSync(firefoxZipPath).size > 1000, "Firefox release zip file size is non-trivial (>1KB)");
 
   console.log(`\n🎉 Sovereign Web Clipper Test Suite Complete: ${passed}/${total} checks passed!\n`);
 }
