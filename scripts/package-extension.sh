@@ -26,13 +26,15 @@ const manifestPath = path.join(process.argv[1], "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const bg = manifest.background || {};
 const workerFile = bg.service_worker || "background.js";
-manifest.background = bg.type
-  ? { scripts: [workerFile], type: bg.type }
+const workerSource = fs.readFileSync(path.join(process.argv[1], workerFile), "utf8");
+const hasTopLevelEsm = /^\s*(import|export)\b/m.test(workerSource);
+manifest.background = hasTopLevelEsm
+  ? { scripts: [workerFile], type: "module" }
   : { scripts: [workerFile] };
 manifest.browser_specific_settings = {
   gecko: {
     id: "pressprotocol-clipper@pressprotocol.com",
-    strict_min_version: "109.0",
+    strict_min_version: hasTopLevelEsm ? "112.0" : "109.0",
   },
 };
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
