@@ -44,27 +44,54 @@ const DHT_NAMESPACE = '/anonpress/v1';
  * Strips HTML tags and collapses whitespace in linear time without regular expressions (ReDoS-safe).
  */
 function stripHtmlTagsLinear(html: string): string {
-  let inTag = false;
-  let quote: string | null = null;
   let text = '';
 
   for (let i = 0; i < html.length; i++) {
-    const ch = html[i];
-    if (!inTag) {
-      if (ch === '<') {
-        inTag = true;
-        quote = null;
-        text += ' ';
-      } else {
-        text += ch;
-      }
-    } else if (quote) {
-      if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === '>') {
-      inTag = false;
+    if (html[i] !== '<') {
+      text += html[i];
+      continue;
     }
+
+    if (html.startsWith('<!--', i)) {
+      const closeComment = html.indexOf('-->', i + 4);
+      if (closeComment === -1) {
+        text += html.slice(i);
+        break;
+      }
+      text += ' ';
+      i = closeComment + 2;
+      continue;
+    }
+
+    const next = html[i + 1] ?? '';
+    if (!/[a-zA-Z/!?]/.test(next)) {
+      text += '<';
+      continue;
+    }
+
+    let j = i + 1;
+    let quote: string | null = null;
+    let closed = false;
+    while (j < html.length) {
+      const c = html[j];
+      if (quote) {
+        if (c === quote) quote = null;
+      } else if (c === '"' || c === "'") {
+        quote = c;
+      } else if (c === '>') {
+        closed = true;
+        break;
+      }
+      j++;
+    }
+
+    if (!closed) {
+      text += html.slice(i);
+      break;
+    }
+
+    text += ' ';
+    i = j;
   }
   return text.replace(/\s+/g, ' ').trim();
 }

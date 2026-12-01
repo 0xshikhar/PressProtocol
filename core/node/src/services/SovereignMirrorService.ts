@@ -4,39 +4,64 @@ import { torService } from './TorService.js';
 import { calculateDeterministicCIDv1 } from '../lib/cid.js';
 
 /**
- * Strips HTML tags safely using character-level scanning while preserving literal '<' symbols.
+ * Lowercases ASCII characters A-Z only so output length and UTF-16 indices remain identical
+ * to the original string (avoiding Unicode case-expansion offset drift such as 'İ').
+ */
+function toAsciiLower(value: string): string {
+  return value.replace(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32));
+}
+
+/**
+ * Strips HTML tags safely using character-level scanning while preserving literal '<' symbols
+ * and handling HTML comments without attribute-quote state corruption.
  *
  * @param html - Raw HTML string to be stripped of tags.
  * @returns Cleaned text content with HTML tags removed.
  */
 function stripHtmlTags(html: string): string {
-  let inTag = false;
-  let quoteChar: string | null = null;
   let text = '';
 
   for (let i = 0; i < html.length; i++) {
-    const ch = html[i];
-    if (!inTag) {
-      if (ch === '<' && i + 1 < html.length && /[a-zA-Z\/!_?]/.test(html[i + 1])) {
-        inTag = true;
-        quoteChar = null;
-        text += ' ';
-      } else {
-        text += ch;
-      }
-    } else {
-      if (quoteChar) {
-        if (ch === quoteChar) {
-          quoteChar = null;
-        }
-      } else {
-        if (ch === '"' || ch === "'") {
-          quoteChar = ch;
-        } else if (ch === '>') {
-          inTag = false;
-        }
-      }
+    if (html[i] !== '<') {
+      text += html[i];
+      continue;
     }
+    if (html.startsWith('<!--', i)) {
+      const closeComment = html.indexOf('-->', i + 4);
+      if (closeComment === -1) {
+        text += html.slice(i);
+        break;
+      }
+      text += ' ';
+      i = closeComment + 2;
+      continue;
+    }
+    const next = html[i + 1] ?? '';
+    if (!/[a-zA-Z\/!_?]/.test(next)) {
+      text += '<';
+      continue;
+    }
+    let j = i + 1;
+    let quoteChar: string | null = null;
+    let closed = false;
+    while (j < html.length) {
+      const c = html[j];
+      if (quoteChar) {
+        if (c === quoteChar) quoteChar = null;
+      } else if (c === '"' || c === "'") {
+        quoteChar = c;
+      } else if (c === '>') {
+        closed = true;
+        break;
+      }
+      j++;
+    }
+    if (!closed) {
+      text += html.slice(i);
+      break;
+    }
+    text += ' ';
+    i = j;
   }
   return text;
 }
@@ -51,7 +76,7 @@ function stripHtmlTags(html: string): string {
 function stripScriptTags(html: string): { content: string; count: number } {
   let count = 0;
   let result = html;
-  let lower = result.toLowerCase();
+  let lower = toAsciiLower(result);
   let startIdx = lower.indexOf('<script');
   while (startIdx !== -1) {
     const endTagIdx = lower.indexOf('</script', startIdx);
@@ -68,7 +93,7 @@ function stripScriptTags(html: string): { content: string; count: number } {
     }
     result = result.slice(0, startIdx) + result.slice(closeAngle + 1);
     count++;
-    lower = result.toLowerCase();
+    lower = toAsciiLower(result);
     startIdx = lower.indexOf('<script');
   }
   return { content: result, count };
@@ -81,7 +106,7 @@ function stripImgElementsMatching(html: string, markers: readonly string[]): { c
   let out = '';
   let count = 0;
   let pos = 0;
-  const lower = html.toLowerCase();
+  const lower = toAsciiLower(html);
 
   while (pos < html.length) {
     const start = lower.indexOf('<img', pos);
@@ -112,7 +137,7 @@ function stripImgElementsMatching(html: string, markers: readonly string[]): { c
     }
 
     const tagLower = lower.slice(start, end);
-    if (markers.some((m) => tagLower.includes(m))) {
+    if (markers.some((m) => tagLower.includes(toAsciiLower(m)))) {
       out += html.slice(pos, start);
       count++;
     } else {
@@ -128,9 +153,10 @@ function stripImgElementsMatching(html: string, markers: readonly string[]): { c
  * Extracts text inside the first matching heading tag (e.g. `h1`) in linear time (ReDoS-safe).
  */
 function extractFirstHeadingText(html: string, tagName: string): string | undefined {
-  const lower = html.toLowerCase();
-  const openToken = `<${tagName.toLowerCase()}`;
-  const closeToken = `</${tagName.toLowerCase()}>`;
+  const lower = toAsciiLower(html);
+  const normalizedTag = toAsciiLower(tagName);
+  const openToken = `<${normalizedTag}`;
+  const closeToken = `</${normalizedTag}>`;
   let cursor = 0;
 
   while (cursor < lower.length) {
