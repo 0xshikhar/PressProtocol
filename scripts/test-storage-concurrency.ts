@@ -146,3 +146,37 @@ test("rejects malformed CIDs before touching caches or gateways", async () => {
     rmSync(cacheDir, { recursive: true, force: true });
   }
 });
+
+test("rejects non-article gateway JSON responses and resolves from healthy peer", async () => {
+  const cacheDir = mkdtempSync(path.join(tmpdir(), "pp-storage-badjson-"));
+  try {
+    const cid = calculateDeterministicCIDv1("Valid fallback payload");
+    const service = new StorageService({
+      cacheDir,
+      fetchImpl: async (input) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (new URL(url).hostname === "dweb.link") {
+          return new Response(
+            JSON.stringify({
+              title: "Healthy Gateway Dispatch",
+              content: "Valid fallback payload",
+              tags: [],
+              timestamp: "2026-12-01T12:00:00Z",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(JSON.stringify({ error: "gateway overloaded" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+      gatewayTimeoutMs: 2000,
+    });
+
+    const data = await service.getContentFromIPFS(cid);
+    assert.equal(data.title, "Healthy Gateway Dispatch");
+  } finally {
+    rmSync(cacheDir, { recursive: true, force: true });
+  }
+});

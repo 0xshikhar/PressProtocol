@@ -298,7 +298,7 @@ export class StorageService {
         'User-Agent': 'PressProtocol-Node/1.0.0 (+https://pressprotocol.com)',
       };
 
-      if (this.pinataJWT && gw.includes('pinata.cloud')) {
+      if (this.pinataJWT && baseGw.hostname === 'gateway.pinata.cloud') {
         headers['Authorization'] = `Bearer ${this.pinataJWT}`;
       }
 
@@ -313,8 +313,10 @@ export class StorageService {
 
       const text = await res.text();
       let parsed: any;
+      let isJson = false;
       try {
         parsed = JSON.parse(text);
+        isJson = true;
         if (parsed && parsed.data && (parsed.data.content || parsed.data.title)) {
           parsed = {
             title: parsed.data.title,
@@ -335,6 +337,16 @@ export class StorageService {
             signature: 'unsigned',
           },
         };
+      }
+
+      if (
+        isJson &&
+        (!parsed ||
+          typeof parsed !== 'object' ||
+          Array.isArray(parsed) ||
+          (typeof parsed.content !== 'string' && typeof parsed.title !== 'string'))
+      ) {
+        throw new Error(`Gateway ${gw} returned invalid article JSON payload`);
       }
 
       return parsed as ContentData;
