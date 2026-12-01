@@ -74,6 +74,82 @@ function stripScriptTags(html: string): { content: string; count: number } {
   return { content: result, count };
 }
 
+/**
+ * Removes `<img ...>` tags matching any case-insensitive attribute/URL marker in linear time (ReDoS-safe).
+ */
+function stripImgElementsMatching(html: string, markers: readonly string[]): { content: string; count: number } {
+  let out = '';
+  let count = 0;
+  let pos = 0;
+  const lower = html.toLowerCase();
+
+  while (pos < html.length) {
+    const start = lower.indexOf('<img', pos);
+    if (start === -1) {
+      out += html.slice(pos);
+      break;
+    }
+    const nextChar = lower[start + 4] ?? '';
+    if (nextChar !== '' && !/[\s/>]/.test(nextChar)) {
+      out += html.slice(pos, start + 4);
+      pos = start + 4;
+      continue;
+    }
+
+    let end = start + 4;
+    let quote: string | null = null;
+    while (end < html.length) {
+      const ch = html[end];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        end++;
+        break;
+      }
+      end++;
+    }
+
+    const tagLower = lower.slice(start, end);
+    if (markers.some((m) => tagLower.includes(m))) {
+      out += html.slice(pos, start);
+      count++;
+    } else {
+      out += html.slice(pos, end);
+    }
+    pos = end;
+  }
+
+  return { content: out, count };
+}
+
+/**
+ * Extracts text inside the first matching heading tag (e.g. `h1`) in linear time (ReDoS-safe).
+ */
+function extractFirstHeadingText(html: string, tagName: string): string | undefined {
+  const lower = html.toLowerCase();
+  const openToken = `<${tagName.toLowerCase()}`;
+  const closeToken = `</${tagName.toLowerCase()}>`;
+  let cursor = 0;
+
+  while (cursor < lower.length) {
+    const start = lower.indexOf(openToken, cursor);
+    if (start === -1) return undefined;
+    const afterName = lower[start + openToken.length] ?? '';
+    if (afterName !== '>' && !/\s/.test(afterName)) {
+      cursor = start + openToken.length;
+      continue;
+    }
+    const openEnd = lower.indexOf('>', start + openToken.length);
+    if (openEnd === -1) return undefined;
+    const closeStart = lower.indexOf(closeToken, openEnd + 1);
+    if (closeStart === -1) return undefined;
+    return stripHtmlTags(html.slice(openEnd + 1, closeStart)).trim();
+  }
+  return undefined;
+}
+
 export interface MediumIngestInput {
   url?: string;
   title?: string;
@@ -134,21 +210,26 @@ export class SovereignMirrorService {
     let content = raw;
     let trackersRemoved = 0;
 
-    // 1. Remove 1x1 tracking pixels and beacons
-    const trackingPixelRegex = /<img[^>]+(?:stat\?event=|open_tracking|tracking_pixel|_stat|_open)[^>]*>/gi;
-    const pixelMatches = content.match(trackingPixelRegex);
-    if (pixelMatches) {
-      trackersRemoved += pixelMatches.length;
-      content = content.replace(trackingPixelRegex, '');
-    }
+    // 1. Remove 1x1 tracking pixels and beacons (ReDoS-safe linear scan)
+    const pixelPurge = stripImgElementsMatching(content, [
+      'stat?event=',
+      'open_tracking',
+      'tracking_pixel',
+      '_stat',
+      '_open',
+    ]);
+    trackersRemoved += pixelPurge.count;
+    content = pixelPurge.content;
 
     // Also match generic 1x1 images
-    const generic1x1Regex = /<img[^>]+(?:width=["']1["']|height=["']1["'])[^>]*>/gi;
-    const genericMatches = content.match(generic1x1Regex);
-    if (genericMatches) {
-      trackersRemoved += genericMatches.length;
-      content = content.replace(generic1x1Regex, '');
-    }
+    const generic1x1Purge = stripImgElementsMatching(content, [
+      'width="1"',
+      "width='1'",
+      'height="1"',
+      "height='1'",
+    ]);
+    trackersRemoved += generic1x1Purge.count;
+    content = generic1x1Purge.content;
 
     // 2. Unwrap Medium redirect tracking URLs: https://medium.com/m/global-identity?redirectUrl=<URL>
     const mediumRedirectRegex = /https?:\/\/medium\.com\/m\/global-identity\?redirectUrl=([^"'\s)>]+)/gi;
@@ -198,12 +279,7 @@ export class SovereignMirrorService {
     // Extract title if missing
     let title = input.title;
     if (!title) {
-      const h1Match = input.content.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-      if (h1Match) {
-        title = stripHtmlTags(h1Match[1]).trim();
-      } else {
-        title = 'Medium Sovereign Archive';
-      }
+      title = extractFirstHeadingText(input.content, 'h1') || 'Medium Sovereign Archive';
     }
 
     const tags = input.tags && input.tags.length > 0 ? input.tags : ['medium-mirror', 'sovereign'];
@@ -271,8 +347,7 @@ export class SovereignMirrorService {
 
     let title = input.title;
     if (!title) {
-      const h1Match = input.content.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-      title = h1Match ? stripHtmlTags(h1Match[1]).trim() : 'Substack Sovereign Archive';
+      title = extractFirstHeadingText(input.content, 'h1') || 'Substack Sovereign Archive';
     }
 
     const tags = input.tags && input.tags.length > 0 ? input.tags : ['substack-mirror', 'sovereign'];

@@ -40,6 +40,35 @@ export interface ContentManifest {
 // DHT provider record key format: /anonpress/v1/tag/<tag>
 const DHT_NAMESPACE = '/anonpress/v1';
 
+/**
+ * Strips HTML tags and collapses whitespace in linear time without regular expressions (ReDoS-safe).
+ */
+function stripHtmlTagsLinear(html: string): string {
+  let inTag = false;
+  let quote: string | null = null;
+  let text = '';
+
+  for (let i = 0; i < html.length; i++) {
+    const ch = html[i];
+    if (!inTag) {
+      if (ch === '<') {
+        inTag = true;
+        quote = null;
+        text += ' ';
+      } else {
+        text += ch;
+      }
+    } else if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      inTag = false;
+    }
+  }
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 export class IPFSDHTService {
   private isInitialized = false;
   private manifestCache = new Map<string, ContentManifest>(); // CID -> Manifest
@@ -94,8 +123,8 @@ export class IPFSDHTService {
       wordCount?: number;
     }
   ): Promise<ContentManifest> {
-    // Create excerpt (first 200 chars of text content)
-    const textContent = content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    // Create excerpt (first 200 chars of text content) using linear-time scanner (ReDoS-safe)
+    const textContent = stripHtmlTagsLinear(content);
     const derivedExcerpt = textContent.substring(0, 200) + (textContent.length > 200 ? '...' : '');
     
     // Calculate reading stats

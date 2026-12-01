@@ -175,7 +175,7 @@ export class HeliaNode {
       await this.node.libp2p.contentRouting.provide(cid);
       console.log(`📢 Providing ${cidString} to DHT`);
     } catch (error) {
-      console.warn(`⚠️  DHT provide failed for ${cidString}:`, (error as any)?.message || error);
+      console.warn('⚠️  DHT provide failed for %s:', String(cidString), (error as any)?.message || error);
     }
   }
 

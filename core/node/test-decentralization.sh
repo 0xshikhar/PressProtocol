@@ -39,7 +39,8 @@ echo ""
 echo -e "${BLUE}Test 2: Fetch Content from IPFS (Source of Truth)${NC}"
 echo "Fetching directly from IPFS gateway (no backend needed)..."
 echo ""
-curl -s "https://gateway.pinata.cloud/ipfs/$CID" | python3 -m json.tool
+GATEWAY_RESPONSE=$(curl -fsS "https://gateway.pinata.cloud/ipfs/$CID")
+printf '%s\n' "$GATEWAY_RESPONSE" | python3 -m json.tool
 echo ""
 echo -e "${GREEN}✅ Content accessible directly from IPFS!${NC}"
 echo -e "${YELLOW}This proves: Database is NOT required for content access${NC}"
@@ -49,7 +50,8 @@ echo ""
 echo -e "${BLUE}Test 3: Fetch Content via Backend API (Hybrid Approach)${NC}"
 echo "Fetching via backend (should fetch from IPFS)..."
 echo ""
-curl -s "http://localhost:4000/api/content/$CID" | python3 -m json.tool
+BACKEND_RESPONSE=$(curl -fsS "http://localhost:4000/api/content/$CID")
+printf '%s\n' "$BACKEND_RESPONSE" | python3 -m json.tool
 echo ""
 echo -e "${GREEN}✅ Backend fetches from IPFS (source of truth)${NC}"
 echo ""
