@@ -31,6 +31,8 @@ const envSchema = z.object({
   PEER_WHITELIST: z.string().optional().default(''),
   GHOST_WEBHOOK_SECRET: z.string().optional().default(''),
   STRAPI_WEBHOOK_SECRET: z.string().optional().default(''),
+  METRICS_AUTH_TOKEN: z.string().optional().default(''),
+  METRICS_ALLOWED_IPS: z.string().optional().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;
