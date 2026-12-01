@@ -16,7 +16,7 @@ test("coalesces concurrent getContentFromIPFS calls for the same CID into one ga
       fetchCalls++;
       await new Promise((r) => setTimeout(r, 25));
       const url = typeof input === "string" ? input : input.toString();
-      if (url.includes("ipfs.io")) {
+      if (new URL(url).hostname === "ipfs.io") {
         return new Response(
           JSON.stringify({
             title: "Coalesced Dispatch",
