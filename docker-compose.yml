@@ -1,0 +1,81 @@
+# Full-stack local development orchestration for PressProtocol (Node + Web + optional Tor proxy)
+# Usage:
+#   docker compose up          # Start Sovereign Node (4000) + Next.js Web Studio (3000)
+#   docker compose --profile tor up  # Also start standalone Tor SOCKS5 proxy sidecar (9150)
+
+services:
+  node:
+    build:
+      context: .
+      dockerfile: core/node/Dockerfile
+    image: pressprotocol/node:local
+    container_name: pressprotocol-dev-node
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+      - "4001:4001"
+      - "9050:9050"
+    environment:
+      - PORT=4000
+      - NODE_ENV=production
+      - DATA_DIR=/data
+      - TOR_ENABLED=${TOR_ENABLED:-true}
+      - AUTO_PIN_POLICY=${AUTO_PIN_POLICY:-all}
+      - NODE_NAME=${NODE_NAME:-PressProtocol Local Dev Node}
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - PINATA_API_KEY=${PINATA_API_KEY:-}
+      - PINATA_SECRET_KEY=${PINATA_SECRET_KEY:-}
+      - PINATA_JWT=${PINATA_JWT:-}
+    volumes:
+      - pressprotocol_dev_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:4000/api/node/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    image: node:22-alpine
+    container_name: pressprotocol-dev-web
+    working_dir: /workspace
+    restart: unless-stopped
+    depends_on:
+      node:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - NEXT_TELEMETRY_DISABLED=1
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      - NEXT_PUBLIC_BACKEND_API_URL=${NEXT_PUBLIC_BACKEND_API_URL:-http://localhost:4000}
+      - NEXT_PUBLIC_NODE_URL=${NEXT_PUBLIC_NODE_URL:-http://node:4000}
+      - INTERNAL_NODE_URL=http://node:4000
+    volumes:
+      - .:/workspace
+      - pressprotocol_root_node_modules:/workspace/node_modules
+      - pressprotocol_web_node_modules:/workspace/apps/web/node_modules
+    command:
+      - sh
+      - -c
+      - corepack enable && pnpm install --frozen-lockfile && pnpm --filter @pressprotocol/sdk run build && pnpm --filter @pressprotocol/proof run build && pnpm --dir apps/web exec next dev -H 0.0.0.0 -p 3000
+
+  tor:
+    image: alpine:3.21
+    container_name: pressprotocol-dev-tor
+    restart: unless-stopped
+    profiles:
+      - tor
+    ports:
+      - "9150:9050"
+    command:
+      - sh
+      - -c
+      - apk add --no-cache tor && tor --SocksPort 0.0.0.0:9050
+
+volumes:
+  pressprotocol_dev_data:
+  pressprotocol_root_node_modules:
+  pressprotocol_web_node_modules:

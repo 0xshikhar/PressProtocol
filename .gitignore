@@ -5,8 +5,7 @@
 .env.local
 .env.*.local
 
-# Docker files (root-level only, preserve core/node/docker-compose.yml)
-/docker-compose.yml
+# Docker local overrides
 /docker-compose.override.yml
 !core/node/docker-compose.yml
 
