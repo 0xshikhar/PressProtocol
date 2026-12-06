@@ -7,6 +7,7 @@ import { getNodeIdentity } from '../lib/node-identity.js';
 import { heliaNode } from './HeliaNode.js';
 import { storageService } from './StorageService.js';
 import { torService } from './TorService.js';
+import { maintenanceService } from './MaintenanceService.js';
 
 export type AutoPinPolicy = 'all' | 'followed' | 'trending';
 
@@ -56,6 +57,13 @@ export interface NodeStatusResponse {
     totalContent: number;
     pinnedCids: number;
     dataDir: string;
+    cacheBytes: number;
+    cacheFiles: number;
+    maxStorageBytes: number;
+    dbBytes: number;
+    walBytes: number;
+    prunedFilesTotal: number;
+    lastCompactedAt: string | null;
   };
 }
 
@@ -72,6 +80,7 @@ export class FederationService {
 
   constructor() {
     this.autoPinPolicy = (env.AUTO_PIN_POLICY as AutoPinPolicy) || 'all';
+    maintenanceService.startScheduler();
   }
 
   public setPsk(psk: string): void {
@@ -111,6 +120,7 @@ export class FederationService {
     const totalContent = embeddedDB.countContent();
     const peers = embeddedDB.listFederationPeers();
     const meta = embeddedDB.getMeta();
+    const storageTelemetry = maintenanceService.getStorageTelemetry();
 
     return {
       nodeId: meta.nodeId,
@@ -143,6 +153,7 @@ export class FederationService {
         totalContent,
         pinnedCids: pins.length,
         dataDir: env.DATA_DIR,
+        ...storageTelemetry,
       },
     };
   }
