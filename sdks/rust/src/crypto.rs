@@ -36,3 +36,43 @@ pub fn calculate_deterministic_cidv1(content: &[u8]) -> String {
 
     format!("b{}", base32_encode(&cid_bytes))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rfc4648_unpadded_lowercase_base32() {
+        assert_eq!(base32_encode(b""), "");
+        assert_eq!(base32_encode(b"f"), "my");
+        assert_eq!(base32_encode(b"fo"), "mzxq");
+        assert_eq!(base32_encode(b"foo"), "mzxw6");
+        assert_eq!(base32_encode(b"foob"), "mzxw6yq");
+        assert_eq!(base32_encode(b"fooba"), "mzxw6ytb");
+        assert_eq!(base32_encode(b"foobar"), "mzxw6ytboi");
+    }
+
+    #[test]
+    fn deterministic_cidv1_matches_raw_sha256_multihash_vectors() {
+        // Known IPFS CIDv1 (multibase 'b', version 1, codec raw 0x55, multihash sha2-256 0x12 0x20)
+        assert_eq!(
+            calculate_deterministic_cidv1(b""),
+            "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
+        );
+        assert_eq!(
+            calculate_deterministic_cidv1(b"hello"),
+            "bafkreibm6jg3ux5qumhcn2b3flc3tyu6dmlb4xa7u5bf44yegnrjhc4yeq"
+        );
+        assert_eq!(
+            calculate_deterministic_cidv1(b"hello world"),
+            "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e"
+        );
+        // Same input is deterministic and distinct inputs yield distinct CIDs
+        let cid_a = calculate_deterministic_cidv1(b"PressProtocol decentralized dispatch");
+        let cid_b = calculate_deterministic_cidv1(b"PressProtocol decentralized dispatch!");
+        assert!(cid_a.starts_with("bafkrei"));
+        assert_eq!(cid_a.len(), 59);
+        assert_ne!(cid_a, cid_b);
+        assert_eq!(cid_a, calculate_deterministic_cidv1(b"PressProtocol decentralized dispatch"));
+    }
+}
