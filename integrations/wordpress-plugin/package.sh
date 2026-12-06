@@ -49,6 +49,9 @@ cp uninstall.php "$OUTPUT_DIR/$PLUGIN_NAME/"
 cp -r includes "$OUTPUT_DIR/$PLUGIN_NAME/"
 cp -r templates "$OUTPUT_DIR/$PLUGIN_NAME/"
 cp -r assets "$OUTPUT_DIR/$PLUGIN_NAME/"
+if [ -d "languages" ]; then
+    cp -r languages "$OUTPUT_DIR/$PLUGIN_NAME/"
+fi
 
 # Optional: Copy documentation (comment out if you want smaller package)
 echo -e "${YELLOW}Step 3: Including documentation...${NC}"

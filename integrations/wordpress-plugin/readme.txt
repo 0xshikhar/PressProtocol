@@ -7,6 +7,8 @@ Stable tag: 1.1.0
 Requires PHP: 8.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
+Text Domain: pressprotocol
+Domain Path: /languages
 
 Publish your WordPress content to a decentralized, censorship-resistant network (IPFS + Tor + DHT).
 
