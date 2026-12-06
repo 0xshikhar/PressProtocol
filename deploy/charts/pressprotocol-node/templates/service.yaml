@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pressprotocol-node.fullname" . }}
+  labels:
+    {{- include "pressprotocol-node.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.apiPort }}
+      targetPort: http
+      protocol: TCP
+      name: http
+    {{- if .Values.service.swarmEnabled }}
+    - port: {{ .Values.service.swarmPort }}
+      targetPort: swarm
+      protocol: TCP
+      name: swarm
+    {{- end }}
+  selector:
+    {{- include "pressprotocol-node.selectorLabels" . | nindent 4 }}
