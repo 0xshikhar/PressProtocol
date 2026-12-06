@@ -55,6 +55,13 @@ const nextConfig = {
   },
   outputFileTracingRoot: path.join(__dirname, "../.."),
   serverExternalPackages: ["cheerio", "undici"],
+  webpack: (config) => {
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      "@farcaster/mini-app-solana": false,
+    };
+    return config;
+  },
 };
 
 module.exports = nextConfig
