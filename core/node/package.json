@@ -32,7 +32,7 @@
     "@libp2p/bootstrap": "^12.0.6",
     "@libp2p/crypto": "^5.2.0",
     "@libp2p/identify": "^4.0.5",
-    "@libp2p/kad-dht": "^16.0.5",
+    "@libp2p/kad-dht": "^16.4.11",
     "@libp2p/tcp": "^11.0.5",
     "@libp2p/websockets": "^10.0.6",
     "@noble/ed25519": "^2.1.0",
