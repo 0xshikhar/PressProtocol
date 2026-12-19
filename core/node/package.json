@@ -47,7 +47,7 @@
     "fastify": "^5.2.0",
     "helia": "^5.5.1",
     "libp2p": "^2.10.0",
-    "multiformats": "^13.4.2",
+    "multiformats": "^14.0.8",
     "pino": "^9.5.0",
     "pino-pretty": "^13.0.0",
     "sanitize-html": "^2.18.1",
