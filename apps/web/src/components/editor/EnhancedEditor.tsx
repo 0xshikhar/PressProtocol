@@ -11,6 +11,7 @@ import { ImageUploadButton } from "./ImageUpload";
 import { Callout } from "./extensions/Callout";
 import { EditorBubbleMenu } from "./EditorBubbleMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
+import { useSyncEditorContent } from "./useSyncEditorContent";
 import {
   Bold,
   Italic,
@@ -78,6 +79,8 @@ export function EnhancedEditor({
       },
     },
   });
+
+  useSyncEditorContent(editor, content);
 
   const handleImageUploaded = useCallback(
     (url: string, cid: string) => {
