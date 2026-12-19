@@ -1,0 +1,18 @@
+apiVersion: v2
+name: pressprotocol-node
+description: Sovereign PressProtocol autonomous node daemon (Fastify API, embedded Helia IPFS, and Tor v3 hidden service)
+type: application
+version: 0.1.0
+appVersion: "1.1.1"
+home: https://pressprotocol.com
+sources:
+  - https://github.com/0xshikhar/PressProtocol
+keywords:
+  - pressprotocol
+  - ipfs
+  - tor
+  - publishing
+  - censorship-resistant
+maintainers:
+  - name: PressProtocol Maintainers
+    url: https://github.com/0xshikhar/PressProtocol
