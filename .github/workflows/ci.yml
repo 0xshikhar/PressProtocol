@@ -129,8 +129,8 @@ jobs:
       - name: Go SDK conformance and fuzz smoke tests
         run: |
           go test ./...
-          go test -fuzz=FuzzBuildSigningPayloadV2 -fuzztime=5s ./...
-          go test -fuzz=FuzzVerifyPublication -fuzztime=5s ./...
+          go test -fuzz=FuzzBuildSigningPayloadV2 -fuzztime=5s .
+          go test -fuzz=FuzzVerifyPublication -fuzztime=5s .
         working-directory: sdks/go
 
       - name: Rust SDK conformance
