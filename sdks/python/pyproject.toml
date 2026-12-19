@@ -26,11 +26,16 @@ classifiers = [
 
 [project.optional-dependencies]
 crypto = ["cryptography>=42"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
 
 [project.urls]
 Homepage = "https://pressprotocol.com"
 Documentation = "https://pressprotocol.com/docs"
 Repository = "https://github.com/0xshikhar/PressProtocol"
 Issues = "https://github.com/0xshikhar/PressProtocol/issues"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
 
 
