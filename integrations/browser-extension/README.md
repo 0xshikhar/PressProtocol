@@ -21,6 +21,14 @@ pnpm --filter pressprotocol-extension build
 # 2. Enable "Developer mode"
 # 3. Click "Load unpacked"
 # 4. Select the 'integrations/browser-extension/dist' folder
+
+# Package both Chrome and Firefox targets
+bash scripts/package-extension.sh
+
+# Load in Firefox
+# 1. Open about:debugging#/runtime/this-firefox
+# 2. Click "Load Temporary Add-on..."
+# 3. Select 'integrations/browser-extension/dist-firefox/manifest.json'
 ```
 
 ## Development
