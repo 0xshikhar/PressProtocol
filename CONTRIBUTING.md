@@ -96,7 +96,7 @@ Web application starts on `http://localhost:3000`.
 ```bash
 docker compose up
 ```
-This builds and boots the Sovereign Node daemon (`node` on port `4000`) and the Next.js Web Portal (`web` on port `3000`, wired to `http://node:4000` over the compose network).
+This builds and boots the Sovereign Node daemon (`node` on port `4000`) and the Next.js Web Portal (`web` on port `3000`, targeting `NEXT_PUBLIC_BACKEND_API_URL`, defaulting to `http://localhost:4000`).
 
 To include the standalone Tor SOCKS5 proxy sidecar (port `9150`):
 ```bash

@@ -13,8 +13,6 @@ services:
     restart: unless-stopped
     ports:
       - "4000:4000"
-      - "4001:4001"
-      - "9050:9050"
     environment:
       - PORT=4000
       - NODE_ENV=production
@@ -51,8 +49,6 @@ services:
       - NEXT_TELEMETRY_DISABLED=1
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       - NEXT_PUBLIC_BACKEND_API_URL=${NEXT_PUBLIC_BACKEND_API_URL:-http://localhost:4000}
-      - NEXT_PUBLIC_NODE_URL=${NEXT_PUBLIC_NODE_URL:-http://node:4000}
-      - INTERNAL_NODE_URL=http://node:4000
     volumes:
       - .:/workspace
       - pressprotocol_root_node_modules:/workspace/node_modules
@@ -69,7 +65,7 @@ services:
     profiles:
       - tor
     ports:
-      - "9150:9050"
+      - "127.0.0.1:9150:9050"
     command:
       - sh
       - -c
