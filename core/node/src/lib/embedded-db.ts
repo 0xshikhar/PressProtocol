@@ -68,6 +68,14 @@ export interface EmbeddedStoreData {
   };
 }
 
+function stripTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47) {
+    end--;
+  }
+  return end === url.length ? url : url.slice(0, end);
+}
+
 export class EmbeddedDB {
   private filePath: string;
   private data: EmbeddedStoreData | null = null;
@@ -331,7 +339,7 @@ export class EmbeddedDB {
     peerId?: string;
   }): EmbeddedFederationPeer {
     this.ensureLoaded();
-    const normalizedUrl = peer.url.replace(/\/+$/, '');
+    const normalizedUrl = stripTrailingSlashes(peer.url);
     const existing = this.data!.federationPeers[normalizedUrl];
     const record: EmbeddedFederationPeer = {
       id: existing?.id || `peer-${Math.random().toString(36).substring(2, 10)}`,
@@ -350,7 +358,7 @@ export class EmbeddedDB {
 
   public removeFederationPeer(url: string): boolean {
     this.ensureLoaded();
-    const normalizedUrl = url.replace(/\/+$/, '');
+    const normalizedUrl = stripTrailingSlashes(url);
     if (this.data!.federationPeers[normalizedUrl]) {
       delete this.data!.federationPeers[normalizedUrl];
       this.persist();

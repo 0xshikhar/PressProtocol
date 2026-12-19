@@ -59,6 +59,24 @@
     return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function sanitizeHttpUrl(rawUrl) {
+    try {
+      const parsed = new URL(String(rawUrl || ''), window.location.origin);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '#';
+    } catch {
+      return '#';
+    }
+  }
+
   function hexToBytes(hex) {
     const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
     const bytes = new Uint8Array(clean.length / 2);
@@ -324,18 +342,19 @@
         return `<div style="display:flex;align-items:center;gap:6px;"><span style="animation:spin 1s infinite;">⏳</span> Processing (${this.state})...</div>`;
       }
       if (this.state === 'success') {
-        const c = this.lastResult.cid;
+        const c = String(this.lastResult.cid || '');
         const short = c.length > 18 ? c.slice(0, 8) + '...' + c.slice(-6) : c;
+        const safeIpfsUrl = escapeHtml(sanitizeHttpUrl(this.lastResult.ipfsUrl));
         return `
           <div style="color:${accent};font-weight:600;">✅ Anchored Sovereign Article</div>
-          <div class="cid">CID: ${short}</div>
+          <div class="cid">CID: ${escapeHtml(short)}</div>
           <div style="display:flex;gap:8px;margin-top:2px;">
-            <a href="${this.lastResult.ipfsUrl}" target="_blank" class="link">View IPFS</a>
+            <a href="${safeIpfsUrl}" target="_blank" rel="noopener noreferrer" class="link">View IPFS</a>
             <button id="btn-rst" style="border:none;background:none;color:#9ca3af;cursor:pointer;font-size:11px;">Reset</button>
           </div>
         `;
       }
-      return `<div style="color:#ef4444;">⚠️ ${this.errorMessage} <button id="btn-rst" style="margin-left:6px;">Retry</button></div>`;
+      return `<div style="color:#ef4444;">⚠️ ${escapeHtml(this.errorMessage)} <button id="btn-rst" style="margin-left:6px;">Retry</button></div>`;
     }
   }
 
