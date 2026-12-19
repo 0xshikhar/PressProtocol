@@ -94,11 +94,20 @@ export class MetricsService {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    if (allowedRules.length > 0 && !allowedRules.some((rule) => ipMatchesRule(clientIp, rule))) {
-      return { allowed: false, status: 403, error: 'Metrics access denied for client IP' };
+    const token = (process.env.METRICS_AUTH_TOKEN ?? env.METRICS_AUTH_TOKEN ?? '').trim();
+
+    if (allowedRules.length > 0) {
+      const wildcard = allowedRules.includes('*');
+      if (!wildcard && !allowedRules.some((rule) => ipMatchesRule(clientIp, rule))) {
+        return { allowed: false, status: 403, error: 'Metrics access denied for client IP' };
+      }
+    } else if (!token) {
+      const isLoopback = ipMatchesRule(clientIp, '127.0.0.1') || ipMatchesRule(clientIp, '::1');
+      if (!isLoopback) {
+        return { allowed: false, status: 403, error: 'Metrics access denied for non-loopback client' };
+      }
     }
 
-    const token = (process.env.METRICS_AUTH_TOKEN ?? env.METRICS_AUTH_TOKEN ?? '').trim();
     if (token) {
       const provided = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
       const expectedBuf = Buffer.from(token, 'utf8');
