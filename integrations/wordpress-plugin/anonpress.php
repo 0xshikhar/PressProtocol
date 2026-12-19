@@ -8,6 +8,7 @@
  * Author URI: https://pressprotocol.com
  * License: MIT
  * Text Domain: pressprotocol
+ * Domain Path: /languages
  */
 
 if (!defined('ABSPATH')) {
@@ -44,6 +45,9 @@ class AnonPress {
     }
     
     private function init_hooks() {
+        // Internationalization
+        add_action('plugins_loaded', array($this, 'load_textdomain'));
+
         // Activation/Deactivation
         register_activation_hook(__FILE__, array($this, 'activate'));
         register_deactivation_hook(__FILE__, array($this, 'deactivate'));
@@ -64,6 +68,14 @@ class AnonPress {
         add_action('init', array($this, 'register_gutenberg_block'));
     }
     
+    public function load_textdomain() {
+        load_plugin_textdomain(
+            'pressprotocol',
+            false,
+            dirname(plugin_basename(__FILE__)) . '/languages'
+        );
+    }
+
     public function activate() {
         // Create database tables if needed
         global $wpdb;
@@ -93,8 +105,8 @@ class AnonPress {
     
     public function add_admin_menu() {
         add_menu_page(
-            'PressProtocol',
-            'PressProtocol',
+            __('PressProtocol', 'pressprotocol'),
+            __('PressProtocol', 'pressprotocol'),
             'manage_options',
             'anonpress',
             array($this, 'render_dashboard'),
@@ -104,8 +116,8 @@ class AnonPress {
         
         add_submenu_page(
             'anonpress',
-            'Settings',
-            'Settings',
+            __('Settings', 'pressprotocol'),
+            __('Settings', 'pressprotocol'),
             'manage_options',
             'anonpress-settings',
             array('AnonPress_Settings', 'render_page')
@@ -127,7 +139,7 @@ class AnonPress {
     public function add_meta_box() {
         add_meta_box(
             'anonpress_publish',
-            'PressProtocol Publishing',
+            __('PressProtocol Publishing', 'pressprotocol'),
             array($this, 'render_meta_box'),
             array('post', 'page'),
             'side',
@@ -157,14 +169,14 @@ class AnonPress {
         check_ajax_referer('anonpress_nonce', 'nonce');
         
         if (!current_user_can('edit_posts')) {
-            wp_send_json_error('Unauthorized');
+            wp_send_json_error(__('Unauthorized', 'pressprotocol'));
         }
         
         $post_id = intval($_POST['post_id']);
         $post = get_post($post_id);
         
         if (!$post) {
-            wp_send_json_error('Post not found');
+            wp_send_json_error(__('Post not found', 'pressprotocol'));
         }
         
         $publisher = new AnonPress_Publisher();
