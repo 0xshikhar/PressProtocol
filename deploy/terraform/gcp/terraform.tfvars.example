@@ -1,0 +1,16 @@
+gcp_project       = "my-pressprotocol-project"
+gcp_region        = "us-central1"
+gcp_zone          = "us-central1-a"
+instance_name     = "pressprotocol-gcp-01"
+node_name         = "PressProtocol GCP Node"
+machine_type      = "e2-small"
+disk_size_gb      = 30
+allowed_ssh_cidrs = ["203.0.113.10/32"]
+ssh_username      = "pressprotocol"
+ssh_public_key    = "ssh-ed25519 AAAA... operator@example"
+
+# Optional hybrid pinning / DB / alerts
+# public_node_url     = "https://node.example.com"
+# discord_webhook_url = "https://discord.com/api/webhooks/..."
+# telegram_bot_token  = "123456:ABC..."
+# telegram_chat_id    = "-1001234567890"

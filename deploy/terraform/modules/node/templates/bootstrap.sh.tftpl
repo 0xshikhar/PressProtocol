@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+DATA_DIR="${data_dir}"
+NODE_IMAGE="${node_image}"
+NODE_NAME_VAL="${node_name}"
+
+echo "Bootstrapping PressProtocol Sovereign Node ($${NODE_NAME_VAL})..."
+
+apt-get update -y
+apt-get install -y --no-install-recommends \
+  ca-certificates \
+  curl \
+  gnupg \
+  jq \
+  lsb-release \
+  ufw
+
+if ! command -v docker >/dev/null 2>&1; then
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+  chmod a+r /etc/apt/keyrings/docker.gpg
+  echo \
+    "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$${VERSION_CODENAME}") stable" \
+    > /etc/apt/sources.list.d/docker.list
+  apt-get update -y
+  apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io
+fi
+
+systemctl enable --now docker
+
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 22/tcp comment 'SSH'
+ufw allow 4000/tcp comment 'PressProtocol Node API'
+ufw allow 4001/tcp comment 'PressProtocol P2P Swarm'
+%{ if enable_http_proxy_ports ~}
+ufw allow 80/tcp comment 'HTTP'
+ufw allow 443/tcp comment 'HTTPS'
+%{ endif ~}
+ufw --force enable
+
+install -d -m 0755 "$${DATA_DIR}/ipfs" "$${DATA_DIR}/tor/onion_service" "$${DATA_DIR}/db"
+chmod 700 "$${DATA_DIR}/tor/onion_service"
+
+install -d -m 0700 /etc/pressprotocol
+
+cat <<'EOF_NODE_ENV' > /etc/pressprotocol/node.env
+PORT=4000
+NODE_ENV=production
+DATA_DIR=/data
+NODE_NAME=${replace(node_name, "\n", "")}
+AUTO_PIN_POLICY=${auto_pin_policy}
+TOR_ENABLED=${tor_enabled}
+TOR_PROXY_HOST=127.0.0.1
+TOR_PROXY_PORT=9050
+CORS_ORIGIN=${replace(cors_origin, "\n", "")}
+PUBLIC_APP_URL=${replace(public_app_url, "\n", "")}
+%{ if public_node_url != "" ~}
+PUBLIC_NODE_URL=${replace(public_node_url, "\n", "")}
+%{ endif ~}
+%{ if admin_api_key != "" ~}
+ADMIN_API_KEY=${replace(admin_api_key, "\n", "")}
+%{ endif ~}
+%{ if database_url != "" ~}
+DATABASE_URL=${replace(database_url, "\n", "")}
+%{ endif ~}
+%{ if pinata_jwt != "" ~}
+PINATA_JWT=${replace(pinata_jwt, "\n", "")}
+%{ endif ~}
+EOF_NODE_ENV
+chmod 0600 /etc/pressprotocol/node.env
+
+cat <<'EOF_ALERTS_ENV' > /etc/pressprotocol/alerts.env
+NODE_NAME=${replace(node_name, "\n", "")}
+DATA_DIR=${data_dir}
+TOR_ENABLED=${tor_enabled}
+%{ if discord_webhook_url != "" ~}
+DISCORD_WEBHOOK_URL=${replace(discord_webhook_url, "\n", "")}
+%{ endif ~}
+%{ if telegram_bot_token != "" ~}
+TELEGRAM_BOT_TOKEN=${replace(telegram_bot_token, "\n", "")}
+%{ endif ~}
+%{ if telegram_chat_id != "" ~}
+TELEGRAM_CHAT_ID=${replace(telegram_chat_id, "\n", "")}
+%{ endif ~}
+EOF_ALERTS_ENV
+chmod 0600 /etc/pressprotocol/alerts.env
+
+cat <<EOF_UNIT > /etc/systemd/system/pressprotocol-node.service
+[Unit]
+Description=PressProtocol Autonomous Sovereign Node
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+TimeoutStartSec=0
+Restart=always
+RestartSec=5
+ExecStartPre=-/usr/bin/docker stop pressprotocol-node
+ExecStartPre=-/usr/bin/docker rm pressprotocol-node
+ExecStartPre=/usr/bin/docker pull $${NODE_IMAGE}
+ExecStart=/usr/bin/docker run --name pressprotocol-node \\
+  --env-file /etc/pressprotocol/node.env \\
+  -p 4000:4000 \\
+  -p 4001:4001 \\
+  -p 127.0.0.1:9050:9050 \\
+  -v $${DATA_DIR}:/data \\
+  $${NODE_IMAGE}
+ExecStop=/usr/bin/docker stop -t 15 pressprotocol-node
+
+[Install]
+WantedBy=multi-user.target
+EOF_UNIT
+
+cat <<'EOF_HEALTH' > /usr/local/bin/pressprotocol-healthcheck.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -f /etc/pressprotocol/alerts.env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/pressprotocol/alerts.env
+  set +a
+fi
+
+STATE_FILE="/var/run/pressprotocol-health.state"
+PREV_STATE="unknown"
+if [[ -f "$${STATE_FILE}" ]]; then
+  PREV_STATE="$(cat "$${STATE_FILE}")"
+fi
+
+STATUS="ok"
+DETAILS=""
+
+if ! HTTP_CODE="$(curl -fsS -o /dev/null -w '%%{http_code}' --max-time 5 http://127.0.0.1:4000/api/node/health 2>/dev/null)"; then
+  STATUS="degraded"
+  DETAILS="Health endpoint http://127.0.0.1:4000/api/node/health did not respond"
+elif [[ "$${HTTP_CODE}" != "200" ]]; then
+  STATUS="degraded"
+  DETAILS="Health endpoint returned HTTP $${HTTP_CODE}"
+fi
+
+ONION_INFO=""
+if [[ "$${TOR_ENABLED:-true}" == "true" ]]; then
+  ONION_FILE="$${DATA_DIR}/tor/onion_service/hostname"
+  if [[ -s "$${ONION_FILE}" ]]; then
+    ONION_INFO=" | onion: $(tr -d '\r\n' < "$${ONION_FILE}")"
+  else
+    ONION_INFO=" | onion: initializing"
+  fi
+fi
+
+send_alert() {
+  local message="$1"
+  if [[ -n "$${DISCORD_WEBHOOK_URL:-}" ]]; then
+    jq -n --arg content "$${message}" '{content: $content}' | \
+      curl -fsS -H "Content-Type: application/json" -d @- "$${DISCORD_WEBHOOK_URL}" >/dev/null || true
+  fi
+  if [[ -n "$${TELEGRAM_BOT_TOKEN:-}" && -n "$${TELEGRAM_CHAT_ID:-}" ]]; then
+    jq -n --arg chat_id "$${TELEGRAM_CHAT_ID}" --arg text "$${message}" '{chat_id: $chat_id, text: $text}' | \
+      curl -fsS -H "Content-Type: application/json" -d @- "https://api.telegram.org/bot$${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null || true
+  fi
+}
+
+echo "$${STATUS}" > "$${STATE_FILE}"
+
+HOST_LABEL="$(hostname -f 2>/dev/null || hostname)"
+if [[ "$${STATUS}" != "ok" && "$${PREV_STATE}" != "degraded" ]]; then
+  send_alert "[ALERT] $${NODE_NAME:-PressProtocol Node} ($${HOST_LABEL}) is DOWN: $${DETAILS}$${ONION_INFO}"
+elif [[ "$${STATUS}" == "ok" && "$${PREV_STATE}" == "degraded" ]]; then
+  send_alert "[RECOVERED] $${NODE_NAME:-PressProtocol Node} ($${HOST_LABEL}) is healthy again$${ONION_INFO}"
+fi
+EOF_HEALTH
+chmod 0700 /usr/local/bin/pressprotocol-healthcheck.sh
+
+cat <<'EOF_HC_SERVICE' > /etc/systemd/system/pressprotocol-healthcheck.service
+[Unit]
+Description=PressProtocol Sovereign Node Health Check
+After=pressprotocol-node.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pressprotocol-healthcheck.sh
+EOF_HC_SERVICE
+
+cat <<EOF_HC_TIMER > /etc/systemd/system/pressprotocol-healthcheck.timer
+[Unit]
+Description=Run PressProtocol node health check periodically
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=${health_check_interval_min}min
+Unit=pressprotocol-healthcheck.service
+
+[Install]
+WantedBy=timers.target
+EOF_HC_TIMER
+
+systemctl daemon-reload
+systemctl enable --now pressprotocol-node.service
+systemctl enable --now pressprotocol-healthcheck.timer
+
+echo "PressProtocol Sovereign Node setup finished."
