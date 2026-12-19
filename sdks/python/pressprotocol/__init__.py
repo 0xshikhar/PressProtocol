@@ -7,6 +7,14 @@ from .protocol import (
     sign_article_v2,
     verify_publication,
 )
+from .middleware import (
+    AuthorClaim,
+    PressProtocolASGIMiddleware,
+    PressProtocolDjangoMiddleware,
+    PressProtocolMiddleware,
+    PressProtocolWSGIMiddleware,
+    verify_request_payload,
+)
 
 __all__ = [
     "PressProtocol",
@@ -18,5 +26,11 @@ __all__ = [
     "canonicalize_json",
     "sign_article_v2",
     "verify_publication",
+    "AuthorClaim",
+    "PressProtocolMiddleware",
+    "PressProtocolASGIMiddleware",
+    "PressProtocolWSGIMiddleware",
+    "PressProtocolDjangoMiddleware",
+    "verify_request_payload",
 ]
 __version__ = "1.0.7"
