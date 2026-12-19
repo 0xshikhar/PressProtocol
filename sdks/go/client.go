@@ -57,13 +57,48 @@ type PublishResponse struct {
 	URLs      map[string]string `json:"urls,omitempty"`
 }
 
+type PublisherInfo struct {
+	PublicKey  string `json:"publicKey,omitempty"`
+	Pubkey     string `json:"pubkey,omitempty"`
+	Signature  string `json:"signature,omitempty"`
+	SigVersion int    `json:"sigVersion,omitempty"`
+}
+
+func (p *PublisherInfo) EffectivePublicKey() string {
+	if p == nil {
+		return ""
+	}
+	if p.PublicKey != "" {
+		return p.PublicKey
+	}
+	return p.Pubkey
+}
+
+type ResolveData struct {
+	CID       string         `json:"cid,omitempty"`
+	Title     string         `json:"title,omitempty"`
+	Content   string         `json:"content,omitempty"`
+	Tags      []string       `json:"tags,omitempty"`
+	Timestamp string         `json:"timestamp,omitempty"`
+	CreatedAt string         `json:"createdAt,omitempty"`
+	Signature string         `json:"signature,omitempty"`
+	Publisher *PublisherInfo `json:"publisher,omitempty"`
+}
+
 type ResolveResponse struct {
-	CID            string `json:"cid"`
-	Title          string `json:"title,omitempty"`
-	Content        string `json:"content,omitempty"`
-	RawURL         string `json:"rawUrl,omitempty"`
-	IPFSGatewayURL string `json:"ipfsGatewayUrl,omitempty"`
-	TorGatewayURL  string `json:"torGatewayUrl,omitempty"`
+	CID             string         `json:"cid"`
+	Title           string         `json:"title,omitempty"`
+	Content         string         `json:"content,omitempty"`
+	Tags            []string       `json:"tags,omitempty"`
+	Timestamp       string         `json:"timestamp,omitempty"`
+	Signature       string         `json:"signature,omitempty"`
+	Verified        *bool          `json:"verified,omitempty"`
+	SignatureStatus string         `json:"signatureStatus,omitempty"`
+	Publisher       *PublisherInfo `json:"publisher,omitempty"`
+	Data            *ResolveData   `json:"data,omitempty"`
+	RawURL          string         `json:"rawUrl,omitempty"`
+	IPFSGatewayURL  string         `json:"ipfsGatewayUrl,omitempty"`
+	TorGatewayURL   string         `json:"torGatewayUrl,omitempty"`
 }
 
 type VerifyRequest struct {
@@ -227,32 +262,83 @@ func (c *Client) Resolve(cid string) (*ResolveResponse, error) {
 		return nil, err
 	}
 
+	// Normalize nested `data` responses returned by core/node into top-level fields.
+	if result.Data != nil {
+		if result.CID == "" {
+			result.CID = result.Data.CID
+		}
+		if result.Title == "" {
+			result.Title = result.Data.Title
+		}
+		if result.Content == "" {
+			result.Content = result.Data.Content
+		}
+		if len(result.Tags) == 0 && len(result.Data.Tags) > 0 {
+			result.Tags = result.Data.Tags
+		}
+		if result.Timestamp == "" {
+			if result.Data.Timestamp != "" {
+				result.Timestamp = result.Data.Timestamp
+			} else if result.Data.CreatedAt != "" {
+				result.Timestamp = result.Data.CreatedAt
+			}
+		}
+		if result.Publisher == nil && result.Data.Publisher != nil {
+			result.Publisher = result.Data.Publisher
+		}
+		if result.Signature == "" && result.Data.Signature != "" {
+			result.Signature = result.Data.Signature
+		}
+	}
+	if result.Publisher != nil && result.Publisher.Signature == "" && result.Signature != "" {
+		result.Publisher.Signature = result.Signature
+	}
+
 	return &result, nil
 }
 
-// Health checks the status of the node gateway.
+// Health checks the status of the node or edge worker gateway.
+// It tries /health first (supported by both core/node and core/worker) and falls back
+// to /api/node/health or /api/v1/health when an endpoint returns 404.
 func (c *Client) Health() (map[string]interface{}, error) {
-	httpReq, err := http.NewRequest("GET", c.endpoint+"/api/v1/health", nil)
-	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("Accept", "application/json")
+	paths := []string{"/health", "/api/node/health", "/api/v1/health"}
+	var lastErr error
 
-	resp, err := c.httpClient.Do(httpReq)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
+	for i, healthPath := range paths {
+		httpReq, err := http.NewRequest("GET", c.endpoint+healthPath, nil)
+		if err != nil {
+			return nil, err
+		}
+		httpReq.Header.Set("Accept", "application/json")
 
-	respBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
+		resp, err := c.httpClient.Do(httpReq)
+		if err != nil {
+			return nil, err
+		}
+
+		respBytes, readErr := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if readErr != nil {
+			return nil, readErr
+		}
+
+		if resp.StatusCode == http.StatusNotFound && i < len(paths)-1 {
+			lastErr = fmt.Errorf("API error (%d): %s", resp.StatusCode, string(respBytes))
+			continue
+		}
+		if resp.StatusCode >= 400 {
+			return nil, fmt.Errorf("API error (%d): %s", resp.StatusCode, string(respBytes))
+		}
+
+		var result map[string]interface{}
+		if err := json.Unmarshal(respBytes, &result); err != nil {
+			return nil, err
+		}
+		return result, nil
 	}
 
-	var result map[string]interface{}
-	if err := json.Unmarshal(respBytes, &result); err != nil {
-		return nil, err
+	if lastErr != nil {
+		return nil, lastErr
 	}
-
-	return result, nil
+	return nil, fmt.Errorf("health check failed")
 }
