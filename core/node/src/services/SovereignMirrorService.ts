@@ -123,6 +123,7 @@ function stripImgElementsMatching(html: string, markers: readonly string[]): { c
 
     let end = start + 4;
     let quote: string | null = null;
+    let closed = false;
     while (end < html.length) {
       const ch = html[end];
       if (quote) {
@@ -130,10 +131,16 @@ function stripImgElementsMatching(html: string, markers: readonly string[]): { c
       } else if (ch === '"' || ch === "'") {
         quote = ch;
       } else if (ch === '>') {
+        closed = true;
         end++;
         break;
       }
       end++;
+    }
+
+    if (!closed) {
+      out += html.slice(pos);
+      break;
     }
 
     const tagLower = lower.slice(start, end);
