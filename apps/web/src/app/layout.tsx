@@ -80,6 +80,16 @@ export const metadata: Metadata = {
     shortcut: "/pressprotocol-logo-small.png",
     apple: "/pressprotocol-logo-small.png",
   },
+  alternates: {
+    types: {
+      "application/rss+xml": [
+        { url: "/feed.xml", title: "PressProtocol RSS Feed" },
+      ],
+      "application/atom+xml": [
+        { url: "/feed.xml?format=atom", title: "PressProtocol Atom Feed" },
+      ],
+    },
+  },
 }
 
 export const viewport: Viewport = {
