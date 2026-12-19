@@ -17,7 +17,6 @@ import {
   Copy,
   Check,
   ExternalLink,
-  Github,
   Activity,
   ArrowRight,
   ArrowLeft,
@@ -27,6 +26,7 @@ import {
   Download
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GithubIcon } from "@/components/icons/BrandIcons";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -688,7 +688,7 @@ X-Press-Timestamp: <unix_epoch_ms>`}
                     rel="noopener noreferrer"
                     className="hover:text-primary transition-colors flex items-center gap-1.5"
                   >
-                    <Github className="h-3.5 w-3.5" />
+                    <GithubIcon className="h-3.5 w-3.5" />
                     <span>Edit on GitHub</span>
                   </a>
                   <span>&bull;</span>

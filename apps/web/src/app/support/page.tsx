@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { GithubIcon } from "@/components/icons/BrandIcons";
 import {
   Heart,
   Copy,
@@ -9,7 +10,6 @@ import {
   ExternalLink,
   Shield,
   Server,
-  Github,
   Globe,
   ArrowLeft,
   Sparkles,
@@ -452,7 +452,7 @@ export default function SupportPage() {
                               <Coffee className="h-3.5 w-3.5 text-[#FFDD00]" />
                             )}
                             {method.id === "github-sponsors" && (
-                              <Github className="h-3.5 w-3.5 text-secondary" />
+                              <GithubIcon className="h-3.5 w-3.5 text-secondary" />
                             )}
                             {method.name}
                           </span>
@@ -594,7 +594,7 @@ export default function SupportPage() {
                     rel="noopener noreferrer"
                   >
                     <Button variant="outline" size="sm" className="font-mono text-xs h-9 px-3.5 rounded-[6px] border-hairline bg-surface hover:bg-overlay text-primary flex items-center gap-1.5">
-                      <Github className="h-3.5 w-3.5 text-muted" />
+                      <GithubIcon className="h-3.5 w-3.5 text-muted" />
                       <span>Open GitHub Inquiry</span>
                     </Button>
                   </a>
@@ -885,7 +885,7 @@ export default function SupportPage() {
         <div className="p-8 rounded-[6px] border border-hairline bg-surface flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="space-y-1 text-center sm:text-left">
             <h3 className="font-sans text-xl font-bold text-primary flex items-center justify-center sm:justify-start gap-2">
-              <Github className="h-5 w-5 text-secondary" />
+              <GithubIcon className="h-5 w-5 text-secondary" />
               <span>Can&apos;t support financially? Help grow the network.</span>
             </h3>
             <p className="text-xs sm:text-sm text-muted font-sans">
@@ -903,7 +903,7 @@ export default function SupportPage() {
                 variant="outline"
                 className="gap-2 border-hairline bg-surface hover:bg-overlay text-primary font-mono text-xs rounded-[6px] h-11 px-5"
               >
-                <Github className="h-4 w-4" />
+                <GithubIcon className="h-4 w-4" />
                 <span>Star on GitHub</span>
               </Button>
             </a>

@@ -2,7 +2,6 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { 
   Download, 
-  Chrome, 
   Globe, 
   FileText, 
   Terminal, 

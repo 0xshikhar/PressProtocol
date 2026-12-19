@@ -11,6 +11,7 @@ import { ImageUploadButton } from "./ImageUpload";
 import { Callout } from "./extensions/Callout";
 import { EditorBubbleMenu } from "./EditorBubbleMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
+import { useSyncEditorContent } from "./useSyncEditorContent";
 import {
   Bold,
   Italic,
@@ -41,11 +42,14 @@ export function EnhancedEditor({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const editor = useEditor({
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: true,
     extensions: [
       StarterKit.configure({
         heading: {
           levels: [1, 2, 3],
         },
+        link: false,
       }),
       Callout,
       Image.configure({
@@ -75,6 +79,8 @@ export function EnhancedEditor({
       },
     },
   });
+
+  useSyncEditorContent(editor, content);
 
   const handleImageUploaded = useCallback(
     (url: string, cid: string) => {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Copy, Check, Twitter, Share2 } from "lucide-react";
+import { Copy, Check, Share2 } from "lucide-react";
+import { TwitterIcon } from "@/components/icons/BrandIcons";
 import { toast } from "sonner";
 
 interface QuoteSharePillProps {
@@ -192,7 +193,7 @@ export function QuoteSharePill({
         className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full hover:bg-overlay text-secondary hover:text-primary transition-colors"
         title="Share quote card to X / Twitter"
       >
-        <Twitter className="h-3.5 w-3.5" />
+        <TwitterIcon className="h-3.5 w-3.5" />
         <span>Tweet</span>
       </button>
 
