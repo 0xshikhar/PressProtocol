@@ -150,3 +150,97 @@ pub fn verify_publication(
     }
     PublicationVerification::of(SignatureStatus::Invalid)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TEST_SEED_HEX: &str =
+        "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+    const TEST_PUB_HEX: &str =
+        "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+
+    #[test]
+    fn derives_expected_ed25519_public_key_from_32_and_64_byte_keys() {
+        assert_eq!(public_key_from_private(TEST_SEED_HEX).unwrap(), TEST_PUB_HEX);
+        let extended_hex = format!("{TEST_SEED_HEX}{TEST_PUB_HEX}");
+        assert_eq!(public_key_from_private(&extended_hex).unwrap(), TEST_PUB_HEX);
+        assert!(public_key_from_private("abcd").is_err());
+        assert!(public_key_from_private("not-hex").is_err());
+    }
+
+    #[test]
+    fn sign_and_verify_detects_tampering_and_forgeries() {
+        let tags = vec!["whistleblower".to_string(), "foss".to_string()];
+        let article = SignableArticle {
+            title: "Line 1 \"quote\" \\ backslash\n\tCafé",
+            tags: &tags,
+            timestamp: "2026-12-01T12:00:00Z",
+            content: "# Sovereign Press\n\nCryptographically bound body.",
+        };
+
+        let sig = sign_article_v2(&article, TEST_SEED_HEX).unwrap();
+        let ok = verify_publication(&article, TEST_PUB_HEX, &sig, Some(2));
+        assert_eq!(ok.status, SignatureStatus::Verified);
+        assert!(ok.is_valid);
+        assert!(ok.signature_valid);
+        assert_eq!(ok.version, Some(2));
+
+        // Body tampering must invalidate signature
+        let tampered_body = SignableArticle { content: "# Sovereign Press\n\nTampered.", ..article };
+        let res_body = verify_publication(&tampered_body, TEST_PUB_HEX, &sig, None);
+        assert_eq!(res_body.status, SignatureStatus::Invalid);
+        assert!(!res_body.is_valid);
+
+        // Title tampering must invalidate signature
+        let tampered_title = SignableArticle { title: "Tampered", ..article };
+        assert_eq!(
+            verify_publication(&tampered_title, TEST_PUB_HEX, &sig, None).status,
+            SignatureStatus::Invalid
+        );
+
+        // Wrong public key must invalidate signature
+        let wrong_pub = "0000000000000000000000000000000000000000000000000000000000000000";
+        assert_eq!(
+            verify_publication(&article, wrong_pub, &sig, None).status,
+            SignatureStatus::Invalid
+        );
+
+        // Requiring legacy v1 on a v2 signature fails verification
+        assert_eq!(
+            verify_publication(&article, TEST_PUB_HEX, &sig, Some(1)).status,
+            SignatureStatus::Invalid
+        );
+
+        // Empty timestamp is always invalid
+        let empty_ts = SignableArticle { timestamp: "", ..article };
+        let empty_sig = sign_article_v2(&empty_ts, TEST_SEED_HEX).unwrap();
+        assert_eq!(
+            verify_publication(&empty_ts, TEST_PUB_HEX, &empty_sig, None).status,
+            SignatureStatus::Invalid
+        );
+    }
+
+    #[test]
+    fn unsigned_and_malformed_inputs_return_distinct_statuses() {
+        let tags: Vec<String> = vec![];
+        let article = SignableArticle {
+            title: "Notice",
+            tags: &tags,
+            timestamp: "2026-12-01T12:00:00Z",
+            content: "body",
+        };
+        assert_eq!(
+            verify_publication(&article, TEST_PUB_HEX, "unsigned", None).status,
+            SignatureStatus::Unsigned
+        );
+        assert_eq!(
+            verify_publication(&article, "", "deadbeef", None).status,
+            SignatureStatus::Unsigned
+        );
+        assert_eq!(
+            verify_publication(&article, TEST_PUB_HEX, "deadbeef", None).status,
+            SignatureStatus::Malformed
+        );
+    }
+}
