@@ -20,6 +20,11 @@ interface EditorBubbleMenuProps {
   editor: Editor;
 }
 
+const BUBBLE_MENU_OPTIONS = {
+  placement: "top" as const,
+  offset: 8,
+};
+
 export function EditorBubbleMenu({ editor }: EditorBubbleMenuProps) {
   if (!editor) return null;
 
@@ -43,10 +48,7 @@ export function EditorBubbleMenu({ editor }: EditorBubbleMenuProps) {
   return (
     <BubbleMenu
       editor={editor}
-      options={{
-        placement: "top",
-        offset: 8,
-      }}
+      options={BUBBLE_MENU_OPTIONS}
       className="flex items-center gap-0.5 bg-surface/95 backdrop-blur-md border border-border/80 shadow-2xl rounded-[6px] p-1 z-50 animate-in fade-in zoom-in-95"
     >
       {/* Bold */}
