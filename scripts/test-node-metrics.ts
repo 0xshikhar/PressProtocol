@@ -20,6 +20,13 @@ test("GET /metrics exposes valid Prometheus v0.0.4 format and tracks requests", 
     assert.equal(res.statusCode, 200);
     assert.match(String(res.headers["content-type"]), /^text\/plain; version=0\.0\.4/);
 
+    const remoteDenied = await app.inject({
+      method: "GET",
+      url: "/metrics",
+      remoteAddress: "203.0.113.5",
+    });
+    assert.equal(remoteDenied.statusCode, 403);
+
     const body = res.body;
     assert.match(body, /# TYPE process_resident_memory_bytes gauge/);
     assert.match(body, /# TYPE process_cpu_user_seconds_total counter/);
