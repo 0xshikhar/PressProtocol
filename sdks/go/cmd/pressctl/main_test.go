@@ -135,3 +135,83 @@ func TestRemotePublishResolveHealthAndNodeStatus(t *testing.T) {
 		t.Fatalf("unexpected node status output: %s", out.String())
 	}
 }
+
+func TestRemoteVerifyAndStandardHealthRoute(t *testing.T) {
+	kp, err := pressprotocol.GenerateKeypair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	content := "# Remote Dispatch\n\nCryptographically bound body."
+	title := "Remote Dispatch"
+	tags := []string{"press", "go"}
+	ts := "2026-12-19T10:00:00Z"
+	cid := pressprotocol.CalculateDeterministicCIDv1([]byte(content))
+	sig, err := pressprotocol.SignArticleV2(pressprotocol.SignableArticle{
+		Title:     title,
+		Tags:      tags,
+		Timestamp: ts,
+		Content:   content,
+	}, kp.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tamperBody := false
+	var sawHealthPath string
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/health":
+			sawHealthPath = r.URL.Path
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"status":  "ok",
+				"service": "pressprotocol-edge-worker",
+			})
+		case "/api/v1/resolve/" + cid:
+			bodyToServe := content
+			if tamperBody {
+				bodyToServe = "Tampered body!"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success":   true,
+				"cid":       cid,
+				"title":     title,
+				"content":   bodyToServe,
+				"tags":      tags,
+				"timestamp": ts,
+				"publisher": map[string]interface{}{
+					"pubkey":     kp.PublicKey,
+					"signature":  sig,
+					"sigVersion": 2,
+				},
+			})
+		default:
+			http.Error(w, "not found", http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	var out, errOut bytes.Buffer
+	if err := run([]string{"health", "--endpoint", srv.URL}, &out, &errOut); err != nil {
+		t.Fatalf("health against /health failed: %v", err)
+	}
+	if sawHealthPath != "/health" || !strings.Contains(out.String(), "pressprotocol-edge-worker") {
+		t.Fatalf("expected /health probe, got path=%q out=%s", sawHealthPath, out.String())
+	}
+
+	out.Reset()
+	if err := run([]string{"verify", "--endpoint", srv.URL, "--json", cid}, &out, &errOut); err != nil {
+		t.Fatalf("remote verify of valid signed article failed: %v", err)
+	}
+	if !strings.Contains(out.String(), `"valid": true`) || !strings.Contains(out.String(), `"signatureValid": true`) {
+		t.Fatalf("expected valid remote verification output, got %s", out.String())
+	}
+
+	tamperBody = true
+	out.Reset()
+	if err := run([]string{"verify", "--endpoint", srv.URL, "--json", cid}, &out, &errOut); err == nil {
+		t.Fatalf("expected remote verify to reject tampered content, got output: %s", out.String())
+	}
+}

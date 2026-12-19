@@ -298,10 +298,52 @@ func runVerify(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if *jsonOut {
-		return writeJSON(stdout, resolved)
+
+	computedCID := pressprotocol.CalculateDeterministicCIDv1([]byte(resolved.Content))
+	cidMatches := resolved.CID == "" || resolved.CID == computedCID
+	pubKey := resolved.Publisher.EffectivePublicKey()
+	sigHex := resolved.Signature
+	sigVersion := 0
+	if resolved.Publisher != nil {
+		if resolved.Publisher.Signature != "" {
+			sigHex = resolved.Publisher.Signature
+		}
+		sigVersion = resolved.Publisher.SigVersion
 	}
-	fmt.Fprintf(stdout, "Resolved CID %s (%s)\n", resolved.CID, resolved.Title)
+
+	ver := pressprotocol.VerifyPublication(
+		pressprotocol.SignableArticle{
+			Title:     resolved.Title,
+			Tags:      resolved.Tags,
+			Timestamp: resolved.Timestamp,
+			Content:   resolved.Content,
+		},
+		pubKey,
+		sigHex,
+		sigVersion,
+	)
+	valid := ver.IsValid && cidMatches
+
+	if *jsonOut {
+		_ = writeJSON(stdout, map[string]interface{}{
+			"mode":           "network",
+			"cid":            resolved.CID,
+			"computedCID":    computedCID,
+			"cidMatches":     cidMatches,
+			"valid":          valid,
+			"status":         ver.Status,
+			"signatureValid": ver.SignatureValid,
+			"contentBound":   ver.ContentBound,
+			"title":          resolved.Title,
+			"publicKey":      pubKey,
+		})
+	} else {
+		fmt.Fprintf(stdout, "Verification cid=%s status=%s valid=%v cidMatches=%v\n", resolved.CID, ver.Status, valid, cidMatches)
+	}
+
+	if !valid {
+		return fmt.Errorf("verification failed (status=%s cidMatches=%v)", ver.Status, cidMatches)
+	}
 	return nil
 }
 
